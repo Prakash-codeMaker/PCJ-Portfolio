@@ -1,0 +1,88 @@
+name: ImpactBrief live Groq smoke test
+
+on:
+  push:
+    branches: [impactbrief-round2-preview]
+    paths:
+      - ".github/workflows/impactbrief-live-smoke.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  live-ai-review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check deployed AI health and run fictional review
+        env:
+          BASE_URL: https://impactbrief-groq-live.onrender.com
+        run: |
+          node --input-type=module <<'NODE'
+          const base = process.env.BASE_URL;
+          const healthResponse = await fetch(`${base}/api/ai-review`);
+          const health = await healthResponse.json();
+          console.log("AI health:", JSON.stringify({ httpStatus: healthResponse.status, ...health }));
+          if (!healthResponse.ok || health.status !== "available") {
+            throw new Error("Live AI endpoint does not report an available Groq credential.");
+          }
+
+          const sample = {
+            period: "Nov 2026",
+            records: [{
+              id: "REG-SMOKE-001",
+              centre: "Fictional Sample Centre",
+              period: "Nov 2026",
+              planned: 10,
+              held: 9,
+              reach: 25,
+              attendance: 85,
+              source: "Fictional test register row 2"
+            }],
+            notes: [{
+              id: "NOTE-SMOKE-001",
+              centre: "Fictional Sample Centre",
+              date: "2026-11-15",
+              category: "Delivery observation",
+              text: "Fictional test note: the centre team recorded that one planned session was rescheduled because the room was unavailable."
+            }]
+          };
+
+          const reviewResponse = await fetch(`${base}/api/ai-review`, {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              "origin": base,
+              "sec-fetch-site": "same-origin"
+            },
+            body: JSON.stringify(sample)
+          });
+          const reviewText = await reviewResponse.text();
+          let review;
+          try { review = JSON.parse(reviewText); }
+          catch { throw new Error(`AI review returned non-JSON (HTTP ${reviewResponse.status}): ${reviewText.slice(0, 500)}`); }
+
+          console.log("AI review HTTP:", reviewResponse.status);
+          if (!reviewResponse.ok) {
+            console.log("AI review error:", JSON.stringify(review));
+            throw new Error("Live Groq inference request failed.");
+          }
+
+          const summary = {
+            provider: review.provider,
+            model: review.model,
+            generatedAt: review.generatedAt,
+            citedSourceCount: review.sourceAudit?.citedSourceCount,
+            invalidCitationCount: review.sourceAudit?.invalidCitationCount,
+            hasDraftSummary: Boolean(review.review?.draftSummary?.text)
+          };
+          console.log("Live AI result:", JSON.stringify(summary));
+          if (review.provider !== "Groq" || !review.review?.draftSummary?.text) {
+            throw new Error("The live AI response was missing expected review fields.");
+          }
+          NODE
