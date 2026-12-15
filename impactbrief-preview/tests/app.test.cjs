@@ -103,7 +103,7 @@ function bootApplication() {
 }
 
 test("HTML references the separated stylesheet and scripts in dependency order", () => {
-  assert.match(html, /href="\.\.\/?styles\.css"/);
+  assert.match(html, /href="\.\/styles\.css"/);
   assert.ok(html.indexOf('src="./core.js"') < html.indexOf('src="./app.js"'));
   assert.match(html, /name="description"/);
 });
