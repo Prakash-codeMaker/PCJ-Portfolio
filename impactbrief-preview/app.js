@@ -1,144 +1,144 @@
 
-const $=id=>document.getElementById(id),copy=x=>JSON.parse(JSON.stringify(x));
-const seed={records:[
-{id:"REG-001",centre:"Hadapsar Reading Club",period:"Nov 2026",planned:20,held:18,reach:72,attendance:81,source:"CSV-READ-01"},
-{id:"REG-002",centre:"Katraj Learning Circle",period:"Nov 2026",planned:18,held:16,reach:64,attendance:76,source:"CSV-READ-02"},
-{id:"REG-003",centre:"Warje Community Library",period:"Nov 2026",planned:16,held:14,reach:58,attendance:79,source:"CSV-READ-03"}],
-notes:[
-{id:"NOTE-001",centre:"Hadapsar Reading Club",category:"Programme delivery",date:"2026-11-22",text:"Two sessions were cancelled because the community room was unavailable. The team is checking an alternate space."},
-{id:"NOTE-002",centre:"Katraj Learning Circle",category:"Data quality",date:"2026-11-26",text:"Follow-up reading assessments are missing for part of the cohort. Do not infer learning improvement until records are reconciled."},
-{id:"NOTE-003",centre:"Aundh Community Reading Hub",category:"Programme delivery",date:"2026-12-08",text:"The December register records 11 of 12 planned sessions delivered. The field coordinator reports that room access was unavailable for one scheduled session; a replacement session has not yet been confirmed."},
-{id:"NOTE-004",centre:"Pashan Reading Group",category:"Data quality",date:"2026-12-10",text:"Follow-up reading assessments are missing for part of the December cohort. Baseline and follow-up results have not been paired; no learning improvement should be inferred until records are reconciled."},
-{id:"NOTE-005",centre:"Yerwada Community Library",category:"Data quality",date:"2026-12-12",text:"The field team mentioned a newly active reading group at Yerwada, but no December centre-period register row has been supplied. Confirm whether it belongs in this reporting period before adding reach."}],
-tasks:[
-{id:"ACT-001",title:"Confirm whether missed Hadapsar sessions were rescheduled",owner:"Programme manager",due:"2026-12-18",done:false,source:"NOTE-001"},
-{id:"ACT-002",title:"Reconcile missing follow-up assessment records",owner:"Learning lead",due:"2026-12-20",done:false,source:"NOTE-002"},
-{id:"ACT-003",title:"Agree a weekly source-reference format with centre teams",owner:"Centre coordinators",due:"2026-12-22",done:true,source:"DATA-QUALITY"},
-{id:"ACT-004",title:"Confirm whether the Aundh session was rescheduled",owner:"Programme manager",due:"2026-12-18",done:false,source:"NOTE-003"},
-{id:"ACT-005",title:"Reconcile December reading assessment records",owner:"Learning lead",due:"2026-12-20",done:false,source:"NOTE-004"},
-{id:"ACT-006",title:"Request and verify the Yerwada December register",owner:"Centre coordinator",due:"2026-12-19",done:false,source:"NOTE-005"}]};
-let state=load(),reviewed=false,pending=[],period="Nov 2026",importSession=null;
-function load(){
-  try {
-    for (const key of ["impactbrief_v5", "impactbrief_v4"]) {
-      const raw = localStorage.getItem(key);
-      if (!raw) continue;
-      const parsed = JSON.parse(raw);
-      const checked = ImpactBriefCore.validateWorkspace(parsed && parsed.state ? parsed.state : parsed);
-      if (checked.ok) {
-        if (key !== "impactbrief_v5") localStorage.setItem("impactbrief_v5", JSON.stringify(checked.workspace));
-        return checked.workspace;
-      }
-    }
-  } catch (error) { console.warn("Saved workspace could not be restored.", error); }
-  return Object.assign(copy(seed), { version: 5, review: null });
+function aiCitations(ids){
+  return (Array.isArray(ids)?ids:[]).map(id=>'<span class="ai-citation">['+esc(id)+']</span>').join(" ");
 }
-function save(){
-  const checked = ImpactBriefCore.validateWorkspace(state);
-  if (!checked.ok) { toast("Changes were not saved: " + checked.errors[0]); return false; }
-  try {
-    localStorage.setItem("impactbrief_v5", JSON.stringify(checked.workspace));
-    state = checked.workspace;
-    return true;
-  } catch (error) { toast("Browser storage is unavailable or full. Export a backup before continuing."); return false; }
+function aiSeverityClass(value){
+  const severity=String(value||"low").toLowerCase();
+  return ["critical","high","medium","low"].includes(severity)?severity:"low";
 }
-function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function toast(s){$("toast").textContent=s;$("toast").classList.add("show");clearTimeout(window.tt);window.tt=setTimeout(()=>$("toast").classList.remove("show"),2400)}
-const icons={warn:'<path d="M12 3 2.5 20h19L12 3Z"/><path d="M12 9v4m0 3h.01"/>',check:'<path d="m5 12 4 4L19 6"/>',file:'<path d="M6 3h9l4 4v14H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M14 3v5h5"/>',clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',users:'<path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/>',db:'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v7c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12v7c0 1.7 3.6 3 8 3s8-1.3 8-3v-7"/>'};
-function ico(k){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+(icons[k]||icons.file)+'</svg>'}
-function go(page){
-  const target = $("page-" + page);
-  if (!target) return;
-  document.querySelectorAll(".page").forEach(node => node.classList.remove("active"));
-  target.classList.add("active");
-  document.querySelectorAll(".nav button").forEach(button => {
-    const isActive = button.dataset.page === page;
-    button.classList.toggle("active", isActive);
-    if (isActive) button.setAttribute("aria-current", "page");
-    else button.removeAttribute("aria-current");
-  });
-  $("crumb").textContent = page.toUpperCase();
-  if (page === "signals") renderSignals();
-  if (page === "data") renderData();
-  if (page === "journal") renderJournal();
-  if (page === "reports") report();
-  if (page === "actions") renderActions();
-  window.scrollTo({ top: 0, behavior: "smooth" });
-}
-// The sidebar is the primary way to move between workspace sections.
-document.querySelectorAll(".nav button").forEach(button => {
-  button.addEventListener("click", () => go(button.dataset.page));
-});
-
-function total(){ return ImpactBriefCore.aggregateRecords(state.records, period); }
-function signals(){ return ImpactBriefCore.deriveSignals(state.records, state.notes, period); }
-function kpis(){let t=total();$("metrics").innerHTML=[["Reach entries",t.reach,"Centre-reported, not deduplicated","users"],["Sessions delivered",t.held+"/"+t.planned,"Completed / planned","check"],["Mean attendance",Math.round(t.avg)+"%","Simple average per centre","clock"],["Reporting centres",t.rs.length,"Records in selected period","db"]].map(x=>'<div class="metric"><div class="metric-top">'+x[0]+'<span class="metric-icon">'+ico(x[3])+'</span></div><div class="metric-value">'+x[1]+'</div><div class="metric-note">'+x[2]+'</div></div>').join("")}
-function overview(){let t=total();kpis();$("delivery").innerHTML=t.rs.map(r=>'<div class="barrow"><div class="barlabel">'+esc(r.centre.split(" ")[0])+'<small>'+esc(r.centre)+'</small></div><div class="track"><div class="fill" style="width:'+(r.planned?100*r.held/r.planned:0)+'%"></div></div><div class="barvalue"><b>'+r.held+'</b> / '+r.planned+'</div></div>').join("")||'<div class="empty">No records in this period.</div>';
-let ss=signals();$("signalCount").textContent=ss.filter(s=>s.level!=="clear").length;$("signalPreview").innerHTML=ss.slice(0,2).map(s=>'<div class="signal"><div class="signal-icon '+(s.level==="attention"?"red":s.level==="clear"?"green":"")+'">'+ico(s.level==="attention"?"warn":s.level==="clear"?"check":"clock")+'</div><div class="signal-copy"><b>'+esc(s.title)+'</b><p>'+esc(s.text)+'</p><div class="signal-meta">'+esc(s.type)+' · '+esc(s.source)+'</div></div></div>').join("");
-$("portfolio").innerHTML=t.rs.map(r=>'<tr><td class="primary-text">'+esc(r.centre)+'<div class="mono">'+r.id+'</div></td><td>'+r.held+' / '+r.planned+'</td><td>'+r.reach+'</td><td>'+r.attendance+'%</td><td><span class="status '+(r.attendance<70?"warn":"")+'">'+(r.attendance<70?"REVIEW":"RECORDED")+'</span></td></tr>').join("");
-$("latestNotes").innerHTML=state.notes.slice(0,2).map(n=>'<div class="signal"><div class="signal-icon green">'+ico("file")+'</div><div class="signal-copy"><b>'+esc(n.centre)+'</b><p>'+esc(n.text)+'</p><div class="signal-meta">'+n.id+' · '+n.date+'</div></div></div>').join("")||'<div class="empty">No field notes yet.</div>';
-$("pipeline").innerHTML=[["db","Capture","Registers + field notes"],["check","Validate","Quality checks"],["clock","Interpret","Signals + questions"],["file","Communicate","Evidence-led brief"],["check","Follow through","Owned actions"]].map(x=>'<div class="step"><div class="step-icon">'+ico(x[0])+'</div><b>'+x[1]+'</b><small>'+x[2]+'</small></div>').join("")}
-function fieldSynthesis(){return ImpactBriefCore.synthesizeFieldNotes(state.notes,state.records,period)}
-function evidenceGuidance(note){
-  const text=String(note.text||"").toLowerCase();
-  if(!note.registerRecords.length){
-    return {
-      supported:"A field observation exists, but no centre-period register row matched it. Keep it visible as context; do not include it in register totals.",
-      next:"Confirm the centre name, reporting period and source register before aggregating reach or delivery."
-    };
-  }
-  if(/missing|incomplete|assessment|baseline|follow-up/.test(text)){
-    return {
-      supported:"The note reports an assessment-record gap. A register match confirms context only; it does not establish a reading outcome or learning gain.",
-      next:"Reconcile baseline and follow-up records for the same cohort before calculating any change."
-    };
-  }
-  if(/cancelled|canceled|unavailable|venue|reschedul|disruption/.test(text)){
-    const record=note.registerRecords[0];
-    return {
-      supported:"The register reports "+record.held+" of "+record.planned+" sessions held, and the note describes a delivery constraint. The available data does not confirm whether a make-up session occurred.",
-      next:"Ask the centre whether the missed session was rescheduled, then update the register with a source reference."
-    };
-  }
-  return {
-    supported:"A centre-period register row is linked to this observation. The link supplies context, but does not independently verify the observation.",
-    next:"Open the original note and register source with the centre team before using this as a finding."
-  };
-}
-function renderFieldSynthesis(){
-  const result=fieldSynthesis();
-  $("fieldSynthesisCount").textContent=result.noteCount+" FIELD NOTE"+(result.noteCount===1?"":"S");
-  const notes=result.themes.flatMap(theme=>theme.notes);
-  const linked=notes.filter(note=>note.registerRecords.length>0);
-  const unmatched=notes.filter(note=>note.registerRecords.length===0);
-  const coverage='<div class="evidence-coverage"><div><span>Register-linked notes</span><b>'+linked.length+' / '+notes.length+'</b></div><div><span>Unmatched notes</span><b>'+unmatched.length+'</b></div><div><span>Matching rule</span><b>Exact centre + period</b></div></div>';
-  if(!result.themes.length){
-    $("fieldSynthesisContent").innerHTML=coverage+'<div class="empty">No field notes match this reporting period yet. Add a note in the Field notes section to build an evidence summary.</div>';
+function renderAIReviewPanel(){
+  const status=$("aiReviewStatus"),results=$("aiReviewResults");
+  const button=$("aiReviewButton"),exportButton=$("aiReviewExport");
+  if(!status||!results||!button)return;
+  status.textContent=aiReviewBusy?"Running the live evidence review…":aiReviewStatusText;
+  button.disabled=aiReviewBusy;
+  button.textContent=aiReviewBusy?"Review in progress…":"✦ Run live evidence review";
+  if(exportButton)exportButton.disabled=!aiReviewState||aiReviewBusy;
+  if(!aiReviewState){
+    results.innerHTML="";
     return;
   }
-  $("fieldSynthesisContent").innerHTML=coverage+result.themes.map(theme=>{
-    const noteRows=theme.notes.map(note=>{
-      const register=note.registerRecords.length
-        ? note.registerRecords.map(record=>'<div class="theme-register"><b>Related register</b><span>'+esc(record.id)+' · '+esc(record.held)+'/'+esc(record.planned)+' sessions · '+esc(record.attendance)+'% attendance · '+esc(record.source)+'</span></div>').join("")
-        : '<div class="theme-register"><b>Related register</b><span>No centre-period record matched this note by exact centre name.</span></div>';
-      const guidance=evidenceGuidance(note);
-      const guidanceHtml='<div class="evidence-guidance"><div><b>What this supports</b><p>'+esc(guidance.supported)+'</p></div><div><b>Next verification step</b><p>'+esc(guidance.next)+'</p></div></div>';
-      return '<article class="theme-note"><div class="theme-note-meta"><b>'+esc(note.centre)+'</b><span>'+esc(note.date)+' · '+esc(note.id)+'</span></div><p>'+esc(note.text)+'</p>'+register+guidanceHtml+'<button class="btn" onclick="createActionFromNote(&#39;'+esc(note.id)+'&#39;)">Create follow-up ↗</button></article>';
-    }).join("");
-    return '<section class="theme-group"><div class="theme-group-head"><div><b>'+esc(theme.label)+'</b><span>'+theme.noteCount+' source note'+(theme.noteCount===1?"":"s")+'</span></div><span class="chip">REVIEW THE SOURCES</span></div><p class="theme-explainer">Themes are grouped by a transparent keyword/category dictionary. Review each original source; grouping is not an AI judgement, verification or measure of prevalence.</p>'+noteRows+'</section>';
-  }).join("");
+  const data=aiReviewState,review=data.review||{},audit=data.sourceAudit||{},metrics=data.metrics||{};
+  const metricCards=[
+    ["Register rows",metrics.registerRows??0],
+    ["Sessions held / planned",(metrics.sessionsHeld??0)+" / "+(metrics.sessionsPlanned??0)],
+    ["Delivery rate",(metrics.deliveryRatePercent??0)+"%"],
+    ["Reach entries",metrics.reachEntries??0],
+    ["Mean attendance",(metrics.meanAttendancePercent??0)+"%"],
+    ["Notes linked",String(metrics.registerLinkedNotes??0)+" / "+(metrics.fieldNotes??0)]
+  ].map(item=>'<div class="ai-review-metric"><span>'+esc(item[0])+'</span><b>'+esc(item[1])+'</b></div>').join("");
+  const summary=review.draftSummary
+    ? '<div class="ai-review-section"><h4>Draft interpretation</h4><p>'+esc(review.draftSummary.text)+'</p><div class="ai-citations">'+aiCitations(review.draftSummary.sourceIds)+'</div></div>'
+    : "";
+  const claims=(review.claims||[]).map(item=>
+    '<article class="ai-review-item"><div class="ai-item-meta"><span>'+esc(String(item.kind||"claim").replace(/_/g," "))+'</span></div><p>'+esc(item.text)+'</p><div class="ai-citations">'+aiCitations(item.sourceIds)+'</div></article>'
+  ).join("")||'<p class="ai-review-empty">No additional claims were drafted. Review the source material directly.</p>';
+  const findings=(review.findings||[]).map(item=>
+    '<article class="ai-finding"><div class="ai-finding-head"><b>'+esc(item.title)+'</b><span class="ai-severity '+aiSeverityClass(item.severity)+'">'+esc(item.severity)+'</span></div><p>'+esc(item.detail)+'</p><div class="ai-citations">'+aiCitations(item.sourceIds)+'</div><div class="ai-verification"><b>Ask the team</b><p>'+esc(item.verificationQuestion)+'</p></div></article>'
+  ).join("")||'<div class="ai-review-empty">No material scrutiny findings were returned. This does not mean the data or programme is error-free.</div>';
+  const actions=(review.actions||[]).map((item,index)=>
+    '<article class="ai-owner-action"><div><b>'+esc(item.title)+'</b><p>'+esc(item.ownerRole)+' · '+esc(item.why)+'</p><div class="ai-citations">'+aiCitations(item.sourceIds)+'</div></div><button class="btn" onclick="createActionFromAI('+index+')">Create action</button></article>'
+  ).join("")||'<p class="ai-review-empty">No follow-up actions were suggested.</p>';
+  const questions=(review.openQuestions||[]).map(item=>'<li>'+esc(item)+'</li>').join("");
+  const limitations=(review.limitations||[]).map(item=>'<li>'+esc(item)+'</li>').join("");
+  const rejected=Number(audit.rejectedItemCount||0);
+  const invalid=Number(audit.invalidCitationCount||0);
+  const sourceAudit='<div class="ai-audit-strip"><b>Source audit</b><span>'+esc(audit.citedSourceCount??0)+' / '+esc(audit.totalSourceCount??0)+' source IDs cited · '+esc(audit.citationCoveragePercent??0)+'% coverage</span><span>'+esc(audit.uncitedRegisterIds?.length??0)+' register rows and '+esc(audit.uncitedNoteIds?.length??0)+' notes not cited</span><span>'+rejected+' model item(s) excluded by source-ID checks'+(invalid?" ("+invalid+" invalid or mismatched citation(s)).":".")+'</span></div>';
+  results.innerHTML=
+    '<div class="ai-review-results-head"><b>AI scrutiny draft</b><span>'+esc(data.model||"Live model")+' · '+esc(data.generatedAt||"")+'</span></div>'+
+    '<div class="ai-review-metrics">'+metricCards+'</div>'+
+    summary+
+    '<div class="ai-review-section"><h4>Source-cited statements</h4>'+claims+'</div>'+
+    '<div class="ai-review-section"><h4>Potential reporting risks to verify</h4>'+findings+'</div>'+
+    '<div class="ai-review-section"><h4>Suggested follow-up actions</h4>'+actions+'</div>'+
+    (questions?'<div class="ai-review-section"><h4>Open questions</h4><ul>'+questions+'</ul></div>':"")+
+    (limitations?'<div class="ai-review-section"><h4>Model-stated limitations</h4><ul>'+limitations+'</ul></div>':"")+
+    sourceAudit+
+    '<p class="ai-review-method">'+esc(data.methodNote||"AI output is a draft. Check all statements against original sources.")+'</p>';
 }
-function createActionFromNote(noteId){
-  const note=state.notes.find(item=>item.id===noteId);
-  if(!note)return;
-  taskModal({action:"Review field observation at "+note.centre,owner:"Programme manager",source:note.id});
+async function runAIReview(){
+  if(aiReviewBusy)return;
+  if(!$("aiPrivacyCheck")?.checked){
+    toast("Confirm that the selected evidence is fictional or properly de-identified before sending it for review.");
+    return;
+  }
+  const totals=total();
+  const notes=fieldSynthesis().themes.flatMap(theme=>theme.notes).map(note=>({
+    id:note.id,centre:note.centre,date:note.date,category:note.category,text:note.text
+  }));
+  const records=totals.rs.map(record=>({
+    id:record.id,centre:record.centre,period:record.period,planned:record.planned,
+    held:record.held,reach:record.reach,attendance:record.attendance,source:record.source
+  }));
+  if(!records.length&&!notes.length){
+    aiReviewStatusText="There are no records or field notes in this reporting period to review.";
+    renderAIReviewPanel();return;
+  }
+  if(records.length>150||notes.length>60){
+    aiReviewStatusText="This review is limited to 150 register rows and 60 field notes. Select one month or a smaller batch.";
+    renderAIReviewPanel();return;
+  }
+  aiReviewBusy=true;
+  aiReviewState=null;
+  aiReviewStatusText="Sending the selected, de-identified evidence to the live model…";
+  renderAIReviewPanel();
+  try{
+    const response=await fetch("/api/ai-review",{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({period,records,notes})
+    });
+    let data={};
+    try{data=await response.json()}catch{}
+    if(!response.ok)throw new Error(data.error||("AI review request failed ("+response.status+")."));
+    if(!data.review||!data.sourceAudit||!data.metrics)throw new Error("The model response was incomplete. No records were changed; please retry.");
+    aiReviewState=data;
+    aiReviewStatusText="Review completed. Check each source citation and verification question before sharing.";
+    aiReviewBusy=false;
+    report();
+    toast("AI evidence review completed. Human verification is still required.");
+  }catch(error){
+    aiReviewBusy=false;
+    aiReviewStatusText=String(error?.message||"Live AI review is temporarily unavailable.");
+    renderAIReviewPanel();
+  }
 }
-function renderSignals(){
-  $("insightGrid").innerHTML=signals().map(s=>'<article class="insight"><div class="insight-head"><div class="insight-icon">'+ico(s.level==="attention"?"warn":s.level==="clear"?"check":"clock")+'</div><div><div class="eyebrow">'+esc(s.type)+' · '+s.id+'</div><h3>'+esc(s.title)+'</h3></div><span class="status '+(s.level==="attention"?"red":s.level==="watch"?"warn":"")+'" style="margin-left:auto">'+s.level.toUpperCase()+'</span></div><p>'+esc(s.text)+'</p><div class="why"><b>Why this appeared</b><br>'+esc(s.why)+'<br><span class="mono">SOURCE: '+esc(s.source)+'</span></div><div class="insight-foot"><span class="signal-meta">Rule-based check · review with your team</span><button class="btn" onclick="fromSignal(&#39;'+s.id+'&#39;)">Create follow-up ↗</button></div></article>').join("");
-  renderFieldSynthesis();
+function createActionFromAI(index){
+  const action=aiReviewState?.review?.actions?.[index];
+  if(!action)return;
+  taskModal({
+    action:action.title,
+    owner:action.ownerRole||"Programme manager",
+    source:(action.sourceIds||[]).slice(0,2).join(",")||"AI-REVIEW"
+  });
 }
-function renderData(){let q=($("recordSearch").value||"").toLowerCase();$("recordRows").innerHTML=state.records.filter(r=>(r.centre+" "+r.source+" "+r.id).toLowerCase().includes(q)).map(r=>'<tr><td class="primary-text">'+esc(r.centre)+'<div class="mono">'+r.id+'</div></td><td>'+esc(r.period)+'</td><td>'+r.planned+'</td><td>'+r.held+'</td><td>'+r.reach+'</td><td>'+r.attendance+'%</td><td class="mono">'+esc(r.source)+'</td><td><button class="btn" onclick="editRecord(&#39;'+r.id+'&#39;)">Edit</button> <button class="btn" onclick="removeRecord(&#39;'+r.id+'&#39;)">×</button></td></tr>').join("")||'<tr><td colspan="8">No matching records.</td></tr>';let seen={},dup=0;state.records.forEach(r=>{let k=r.centre+"|"+r.period;seen[k]=(seen[k]||0)+1});dup=Object.values(seen).filter(x=>x>1).length;let missing=state.records.filter(r=>!r.period||!r.source).length,coverage=state.records.length?Math.round(100*(state.records.length-missing)/state.records.length):0;$("healthStatus").textContent=dup?"REVIEW REQUIRED":"RULE CHECKS";$("healthStatus").className="status "+(dup?"warn":"");$("health").innerHTML='<div class="metric-value" style="font-size:25px">'+coverage+'%</div><div class="panel-sub">Source and period fields present</div><div class="track" style="margin:10px 0"><div class="fill" style="width:'+coverage+'%"></div></div><div class="evidence"><span>Records in register</span><b>'+state.records.length+'</b></div><div class="evidence"><span>Missing source / period</span><b>'+missing+'</b></div><div class="evidence"><span>Duplicate centre-period groups</span><b>'+dup+'</b></div><div class="evidence"><span>Matched assessment pairs</span><b>Not supplied</b></div><p class="panel-sub" style="line-height:1.7">Rule checks are not independent verification.</p>'}
-function renderJournal(){$("noteCount").textContent=state.notes.length+" ENTRIES";$("journal").innerHTML=state.notes.map(n=>{let d=new Date(n.date+"T00:00:00");return '<div class="entry"><div class="date">'+d.toLocaleString("en",{month:"short"}).toUpperCase()+'<b>'+d.getDate()+'</b>'+d.getFullYear()+'</div><div class="entry-body"><b>'+esc(n.centre)+'</b><p>'+esc(n.text)+'</p><div class="entry-foot"><span class="chip">'+esc(n.category)+'</span><span class="mono">'+n.id+'</span><button class="btn" onclick="editNote(&#39;'+n.id+'&#39;)">Edit</button><button class="btn" onclick="removeNote(&#39;'+n.id+'&#39;)">Remove</button></div></div></div>'}).join("")||'<div class="empty">No field notes yet.</div>'}
+function downloadAIReview(){
+  if(!aiReviewState)return;
+  download("impactbrief-ai-evidence-review.json",JSON.stringify(aiReviewState,null,2),"application/json");
+  toast("AI review and source audit exported.");
+}
+function buildAIReportHtml(){
+  if(!aiReviewState)return "";
+  const review=aiReviewState.review||{};
+  const summary=review.draftSummary
+    ? '<p>'+esc(review.draftSummary.text)+'</p><p class="mono">SOURCES: '+esc(review.draftSummary.sourceIds.join(", "))+'</p>'
+    : "";
+  const claims=(review.claims||[]).map(item=>
+    '<div class="report-observation"><p>'+esc(item.text)+'</p><p class="mono">'+esc(item.kind.replace(/_/g," "))+' · SOURCES: '+esc(item.sourceIds.join(", "))+'</p></div>'
+  ).join("");
+  const findings=(review.findings||[]).map(item=>
+    '<div class="report-observation"><b>'+esc(item.severity.toUpperCase())+' · '+esc(item.title)+'</b><p>'+esc(item.detail)+'</p><p class="mono">SOURCES: '+esc(item.sourceIds.join(", "))+'</p><p><b>Verify:</b> '+esc(item.verificationQuestion)+'</p></div>'
+  ).join("");
+  const actions=(review.actions||[]).map(item=>
+    '<div class="report-observation"><b>'+esc(item.title)+'</b><p>'+esc(item.ownerRole)+' · '+esc(item.why)+'</p><p class="mono">SOURCES: '+esc(item.sourceIds.join(", "))+'</p></div>'
+  ).join("");
+  return '<div class="paper-section"><h3>07 / AI-assisted evidence scrutiny</h3><p><b>DRAFT ONLY — '+esc(aiReviewState.model||"AI model")+'</b>. This model review has not been independently verified. Check every citation against the original register or field note.</p>'+
+    summary+((claims)?'<h4>Source-cited statements</h4>'+claims:"")+
+    ((findings)?'<h4>Potential risks to verify</h4>'+findings:"")+
+    ((actions)?'<h4>Suggested follow-up</h4>'+actions:"")+
+    '<p class="mono">SOURCE AUDIT: '+esc(aiReviewState.sourceAudit.citedSourceCount)+'/'+esc(aiReviewState.sourceAudit.totalSourceCount)+' sources cited; '+esc(aiReviewState.sourceAudit.rejectedItemCount)+' items excluded by citation validation. No AI sign-off.</p></div>';
+}
+
 function report(){
   const t=total(),ss=signals().filter(signal=>signal.level!=="clear"),synthesis=fieldSynthesis();
   const visibleNoteIds=new Set(synthesis.themes.flatMap(theme=>theme.notes.map(note=>note.id)));
@@ -163,6 +163,7 @@ function report(){
     ? '<p class="mono">UNMATCHED NOTE IDS: '+unmatchedNotes.map(note=>esc(note.id)).join(", ")+'</p>'
     : '<p class="mono">No unmatched field notes for this reporting period.</p>';
   const followUps=ss.length?'<ul>'+ss.map(signal=>'<li><b>'+esc(signal.title)+':</b> '+esc(signal.text)+' <span class="mono">['+esc(signal.source)+']</span></li>').join("")+'</ul>':'<p>No configured rule-based flags were triggered. This does not prove data completeness.</p>';
+  const aiReportHtml=aiReviewState?buildAIReportHtml():"";
   $("paper").innerHTML=
     '<div class="paper-brand"><div><b>impactbrief / MONTHLY PROGRAMME UPDATE</b><br><small>COMMUNITY READING PROGRAMME</small></div><small style="text-align:right">SAMPLE REPORT · '+esc(period.toUpperCase())+'<br>GENERATED LOCALLY</small></div>'+
     '<div class="eyebrow">PROGRAMME UPDATE / 001</div><h2>Monthly update: what we know so far.</h2>'+
@@ -174,393 +175,9 @@ function report(){
     '<div class="paper-section"><h3>04 / Outcome evidence and limitations</h3><p>No matched baseline and follow-up assessment dataset is included in this demonstration. No learning gain, causal effect or programme impact estimate is calculated. Attendance and reach are implementation measures, not proof of improved reading ability.</p></div>'+
     '<div class="paper-section"><h3>05 / Evidence register</h3>'+t.rs.map(r=>'<div class="evidence"><span>'+esc(r.centre)+' · '+esc(r.id)+'</span><b class="mono">'+esc(r.source)+'</b></div>').join("")+state.notes.filter(n=>visibleNoteIds.has(n.id)).map(n=>'<div class="evidence"><span>'+esc(n.centre)+' · '+esc(n.id)+'</span><b class="mono">FIELD NOTE</b></div>').join("")+'</div>'+
     '<div class="paper-section"><h3>06 / What to do next</h3><p>Follow up with the centre teams on delivery constraints and missing assessments. Keep each source reference with any changes, then ask a programme lead to check this summary before sharing.</p></div>'+
+    aiReportHtml+
     '<div class="footnote">IMPACTBRIEF · EVIDENCE BEFORE CLAIMS · FICTIONAL DEMONSTRATION DATA</div>';
   $("reviewStatus").textContent=reviewed?"LOCALLY REVIEWED":"NOT REVIEWED";
   $("reviewStatus").className="status "+(reviewed?"":"warn");
+  renderAIReviewPanel();
 }
-function renderActions(){let open=state.tasks.filter(t=>!t.done).length,done=state.tasks.length-open;$("actionMetrics").innerHTML=[["Open actions",open],["Completed",done],["Total tracked",state.tasks.length],["Signals to review",signals().filter(s=>s.level!=="clear").length]].map(x=>'<div class="metric"><div class="metric-top">'+x[0]+'</div><div class="metric-value">'+x[1]+'</div><div class="metric-note">Current workspace</div></div>').join("");let f=$("taskFilter").value;let list=state.tasks.filter(t=>f==="all"||(f==="open"&&!t.done)||(f==="done"&&t.done));$("taskRows").innerHTML=list.map(t=>'<div class="action-row '+(t.done?"done":"")+'"><input type="checkbox" '+(t.done?"checked":"")+' onchange="toggleTask(&#39;'+t.id+'&#39;)"><div><div class="action-title">'+esc(t.title)+'</div><div class="action-detail">'+esc(t.owner)+' · Due '+esc(t.due)+' · '+esc(t.source)+'</div></div><span class="status '+(t.done?"":"warn")+'">'+(t.done?"DONE":"OPEN")+'</span></div>').join("")||'<div class="empty">No actions in this view.</div>';$("suggestions").innerHTML=signals().filter(s=>s.level!=="clear").map(s=>'<div class="signal"><div class="signal-icon">'+ico("warn")+'</div><div class="signal-copy"><b>'+esc(s.action)+'</b><p>'+esc(s.owner)+' · '+esc(s.source)+'</p><button class="btn" onclick="fromSignal(&#39;'+s.id+'&#39;)">Add action</button></div></div>').join("")||'<div class="empty">No open suggestions.</div>'}
-function nextId(prefix,arr){return prefix+"-"+String(Math.max(0,...arr.map(x=>parseInt(x.id.split("-").pop(),10)||0))+1).padStart(3,"0")}
-function modal(title,body){$("modalTitle").textContent=title;$("modalBody").innerHTML=body;$("modalBack").classList.add("open")}function closeModal(){$("modalBack").classList.remove("open")}
-function recordModal(r){modal(r?"Edit centre record":"Add centre record",'<div class="field"><label>Centre name</label><input class="form" id="mCentre" value="'+esc(r?.centre||"")+'"></div><div class="formgrid"><div class="field"><label>Period</label><input class="form" id="mPeriod" value="'+esc(r?.period||"Nov 2026")+'"></div><div class="field"><label>Source reference</label><input class="form" id="mSource" value="'+esc(r?.source||"MANUAL")+'"></div><div class="field"><label>Sessions planned</label><input class="form" id="mPlanned" type="number" min="0" value="'+(r?.planned??18)+'"></div><div class="field"><label>Sessions held</label><input class="form" id="mHeld" type="number" min="0" value="'+(r?.held??16)+'"></div><div class="field"><label>Reach entries</label><input class="form" id="mReach" type="number" min="0" value="'+(r?.reach??50)+'"></div><div class="field"><label>Attendance %</label><input class="form" id="mAttend" type="number" min="0" max="100" value="'+(r?.attendance??75)+'"></div></div><div class="actions"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" onclick="saveRecord(&#39;'+(r?.id||"")+'&#39;)">Save record</button></div>')}
-function saveRecord(id){let centre=$("mCentre").value.trim(),p=$("mPeriod").value.trim(),src=$("mSource").value.trim(),planned=+$("mPlanned").value,held=+$("mHeld").value,reach=+$("mReach").value,attendance=+$("mAttend").value;if(!centre||!p||!src||![planned,held,reach,attendance].every(Number.isFinite)||planned<0||held<0||held>planned||reach<0||attendance<0||attendance>100){toast("Check required fields and numeric ranges.");return}let dupe=state.records.some(x=>x.id!==id&&x.centre.toLowerCase()===centre.toLowerCase()&&x.period.toLowerCase()===p.toLowerCase());if(dupe&&!confirm("A centre-period record already exists. Add another row anyway?"))return;let v={id:id||nextId("REG",state.records),centre,period:p,source:src,planned,held,reach,attendance};if(id)state.records[state.records.findIndex(x=>x.id===id)]=v;else state.records.push(v);save();invalidate();closeModal();all();toast("Centre record saved.")}
-function editRecord(id){let r=state.records.find(x=>x.id===id);if(r)recordModal(r)}function removeRecord(id){if(!confirm("Remove "+id+" from the local register?"))return;state.records=state.records.filter(r=>r.id!==id);save();invalidate();all();toast("Record removed.")}
-function noteModal(n){modal(n?"Edit field note":"Add a field note",'<div class="field"><label>Centre</label><input id="mNoteCentre" class="form" value="'+esc(n?.centre||"Hadapsar Reading Club")+'"></div><div class="formgrid"><div class="field"><label>Category</label><select id="mNoteCat" class="form">'+["Programme delivery","Learning observation","Data quality","Safeguarding / concern"].map(c=>'<option '+(n?.category===c?"selected":"")+'>'+c+'</option>').join("")+'</select></div><div class="field"><label>Date</label><input id="mNoteDate" type="date" class="form" value="'+esc(n?.date||"2026-12-15")+'"></div></div><div class="field"><label>Observation</label><textarea id="mNoteText" class="form" rows="4">'+esc(n?.text||"")+'</textarea><small>Do not include names, phone numbers, addresses or participant case details.</small></div><div class="actions"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" onclick="saveNote(&#39;'+(n?.id||"")+'&#39;)">Save field note</button></div>')}
-function saveNote(id){let centre=$("mNoteCentre").value.trim(),text=$("mNoteText").value.trim(),date=$("mNoteDate").value,category=$("mNoteCat").value;if(!centre||!text||!date){toast("Complete all required fields.");return}if(/\b\d{10}\b|\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i.test(text)){toast("Possible phone or email detected. Remove it first.");return}let v={id:id||nextId("NOTE",state.notes),centre,text,date,category};if(id)state.notes[state.notes.findIndex(x=>x.id===id)]=v;else state.notes.unshift(v);save();invalidate();closeModal();all();toast("Field observation saved locally.")}
-function editNote(id){let n=state.notes.find(x=>x.id===id);if(n)noteModal(n)}function removeNote(id){if(!confirm("Remove this field note?"))return;state.notes=state.notes.filter(n=>n.id!==id);save();invalidate();all();toast("Field note removed.")}
-function taskModal(s){modal("Create follow-up action",'<div class="field"><label>Action</label><input id="mTask" class="form" value="'+esc(s?.action||"")+'" placeholder="What needs to happen next?"></div><div class="formgrid"><div class="field"><label>Owner</label><input id="mOwner" class="form" value="'+esc(s?.owner||"Programme manager")+'"></div><div class="field"><label>Due date</label><input id="mDue" type="date" class="form" value="2026-12-20"></div></div><div class="field"><label>Evidence reference</label><input id="mSource" class="form" value="'+esc(s?.source||"WORKSPACE")+'"></div><div class="actions"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" onclick="saveTask()">Create action</button></div>')}
-function saveTask(){let title=$("mTask").value.trim(),owner=$("mOwner").value.trim(),due=$("mDue").value,source=$("mSource").value.trim();if(!title||!owner||!due){toast("Add an action, owner and due date.");return}state.tasks.unshift({id:nextId("ACT",state.tasks),title,owner,due,source:source||"WORKSPACE",done:false});save();closeModal();renderActions();toast("Action created.")}
-function fromSignal(id){let s=signals().find(x=>x.id===id);if(s)taskModal(s)}function toggleTask(id){let t=state.tasks.find(x=>x.id===id);if(!t)return;t.done=!t.done;save();renderActions();toast(t.done?"Action completed.":"Action reopened.")}
-function parseCSV(text){ return ImpactBriefCore.parseCSV(text); }
-const IMPORT_MAX_FILE_BYTES = 5 * 1024 * 1024;
-const IMPORT_REQUIRED_FIELDS = ["centre","planned","held","reach","attendance"];
-const IMPORT_FIELD_LABELS = {
-  centre:"Centre / site name",
-  period:"Reporting period",
-  planned:"Sessions planned",
-  held:"Sessions held",
-  reach:"Reach entries",
-  attendance:"Attendance (%)",
-  source:"Source reference (optional)"
-};
-function importSlug(value){
-  return String(value||"").normalize("NFKD").replace(/[^A-Za-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,24).toUpperCase()||"SHEET";
-}
-function detectImportHeaderRow(rows){
-  let bestIndex=0,bestScore=-1;
-  const limit=Math.min(rows.length,30);
-  for(let index=0;index<limit;index++){
-    const row=Array.isArray(rows[index])?rows[index]:[];
-    const mapping=ImpactBriefCore.suggestImportMapping(row);
-    const requiredScore=IMPORT_REQUIRED_FIELDS.reduce((score,field)=>score+(mapping[field]>=0?1:0),0);
-    const filled=row.filter(cell=>String(cell==null?"":cell).trim()!=="").length;
-    const score=requiredScore*10+Math.min(filled,8);
-    if(score>bestScore){bestScore=score;bestIndex=index;}
-    if(requiredScore===IMPORT_REQUIRED_FIELDS.length)break;
-  }
-  return bestIndex;
-}
-function sheetRowsFromWorkbook(workbook,sheetName){
-  if(!window.XLSX||!workbook||!workbook.Sheets[sheetName])throw new Error("The selected workbook sheet could not be read.");
-  return window.XLSX.utils.sheet_to_json(workbook.Sheets[sheetName],{
-    header:1,raw:false,defval:"",blankrows:true,dateNF:"mmm yyyy"
-  });
-}
-function showImportSession(rows,details){
-  if(!Array.isArray(rows)||rows.length<2)throw new Error("The selected sheet must contain a header row and at least one data row.");
-  if(rows.length>5002)throw new Error("This sheet has more than 5,000 data rows. Split it into smaller imports.");
-  const headerIndex=detectImportHeaderRow(rows);
-  importSession={
-    fileName:details.fileName||"spreadsheet",
-    type:details.type||"CSV",
-    sheetName:details.sheetName||"CSV",
-    sheetNames:details.sheetNames||[],
-    workbook:details.workbook||null,
-    rows,
-    headerIndex,
-    mapping:ImpactBriefCore.suggestImportMapping(rows[headerIndex]||[]),
-    fallbackPeriod:period
-  };
-  pending=[];
-  $("preview").style.display="none";
-  $("preview").innerHTML="";
-  renderImportSetup();
-}
-function renderImportSetup(){
-  if(!importSession)return;
-  const headers=(importSession.rows[importSession.headerIndex]||[]).map((value,index)=>{
-    const label=String(value==null?"":value).trim()||"(blank header)";
-    return {index,label};
-  });
-  const sheetControl=importSession.sheetNames.length>1
-    ? '<div class="field"><label for="importSheet">Worksheet</label><select class="form" id="importSheet" onchange="onImportSheetChange(this.value)">'+
-      importSession.sheetNames.map(name=>'<option value="'+esc(name)+'" '+(name===importSession.sheetName?"selected":"")+'>'+esc(name)+'</option>').join("")+
-      '</select></div>'
-    : '<div class="field"><label>Source sheet</label><div class="import-static">'+esc(importSession.sheetName)+'</div></div>';
-  const headerOptions=importSession.rows.slice(0,Math.min(importSession.rows.length,30)).map((row,index)=>{
-    const sample=row.slice(0,4).map(value=>String(value==null?"":value).trim()).filter(Boolean).join(" · ").slice(0,70)||"Blank row";
-    return '<option value="'+index+'" '+(index===importSession.headerIndex?"selected":"")+'>Row '+(index+1)+' — '+esc(sample)+'</option>';
-  }).join("");
-  const mappingFields=Object.keys(IMPORT_FIELD_LABELS).map(field=>{
-    const selected=importSession.mapping[field];
-    const options='<option value="-1">Not mapped</option>'+headers.map(header=>
-      '<option value="'+header.index+'" '+(selected===header.index?"selected":"")+'>Column '+(header.index+1)+' — '+esc(header.label)+'</option>'
-    ).join("");
-    return '<div class="field mapping-field"><label for="map-'+field+'">'+IMPORT_FIELD_LABELS[field]+'</label><select class="form" id="map-'+field+'" onchange="onImportMappingChange(\''+field+'\',this.value)">'+options+'</select></div>';
-  }).join("");
-  $("importSetup").style.display="block";
-  $("importSetup").innerHTML=
-    '<div class="import-setup-head"><div><b>Review spreadsheet structure</b><p>'+esc(importSession.fileName)+' · '+esc(importSession.type)+' · processed in this browser</p></div><button class="btn" onclick="cancelImport()">Cancel</button></div>'+
-    '<div class="formgrid import-meta">'+sheetControl+
-    '<div class="field"><label for="importHeaderRow">Header row</label><select class="form" id="importHeaderRow" onchange="onImportHeaderChange(this.value)">'+headerOptions+'</select></div>'+
-    '<div class="field"><label for="importDefaultPeriod">Default period for blank cells</label><input class="form" id="importDefaultPeriod" value="'+esc(importSession.fallbackPeriod)+'" placeholder="e.g. Nov 2026"></div></div>'+
-    '<div class="mapping-heading"><b>Match columns to programme fields</b><span>We suggest matches; check them before preview.</span></div>'+
-    '<div class="formgrid mapping-grid">'+mappingFields+'</div>'+
-    '<div class="import-help">Required: centre, sessions planned, sessions held, reach entries and attendance. Reporting period and source reference can be mapped or safely defaulted. Dates formatted as month/year are normalised; percentage values such as 85% or 0.85 are converted to 85.</div>'+
-    '<div class="actions" style="margin-top:12px"><button class="btn primary" onclick="previewImportRows()">Preview validated rows →</button></div>';
-}
-function onImportSheetChange(sheetName){
-  if(!importSession||!importSession.workbook)return;
-  try{
-    const rows=sheetRowsFromWorkbook(importSession.workbook,sheetName);
-    importSession.sheetName=sheetName;
-    importSession.rows=rows;
-    importSession.headerIndex=detectImportHeaderRow(rows);
-    importSession.mapping=ImpactBriefCore.suggestImportMapping(rows[importSession.headerIndex]||[]);
-    renderImportSetup();
-  }catch(error){toast("Worksheet error: "+error.message)}
-}
-function onImportHeaderChange(value){
-  if(!importSession)return;
-  const index=Number(value);
-  if(!Number.isInteger(index)||index<0||index>=importSession.rows.length)return;
-  importSession.headerIndex=index;
-  importSession.mapping=ImpactBriefCore.suggestImportMapping(importSession.rows[index]||[]);
-  renderImportSetup();
-}
-function onImportMappingChange(field,value){
-  if(!importSession)return;
-  const index=Number(value);
-  importSession.mapping[field]=Number.isInteger(index)?index:-1;
-}
-function previewImportRows(){
-  if(!importSession)return;
-  const fallbackPeriod=$("importDefaultPeriod").value.trim();
-  const result=ImpactBriefCore.prepareImportRows(
-    importSession.rows,
-    importSession.mapping,
-    {
-      headerIndex:importSession.headerIndex,
-      fallbackPeriod,
-      sourcePrefix:importSlug(importSession.fileName)+"-"+importSlug(importSession.sheetName),
-      existingRecords:state.records
-    }
-  );
-  if(!result.ok){toast(result.error);return}
-  pending=result.accepted;
-  $("preview").style.display="block";
-  const issueList=result.issues.length
-    ? '<details class="import-issues" open><summary>'+result.issues.length+' row(s) need correction or were skipped</summary><ul>'+result.issues.slice(0,30).map(issue=>"<li>"+esc(issue)+"</li>").join("")+"</ul>"+
-      (result.issues.length>30?'<p class="panel-sub">Showing the first 30 issues. Correct the source workbook and import again to inspect the rest.</p>':"")+
-      "</details>"
-    : '<p class="panel-sub">Every populated data row passed the current checks. No duplicate centre-period pairs were found.</p>';
-  const tableRows=pending.slice(0,100).map(record=>"<tr><td>"+esc(record.centre)+"</td><td>"+esc(record.period)+"</td><td>"+record.planned+"</td><td>"+record.held+"</td><td>"+record.reach+"</td><td>"+record.attendance+"%</td><td>"+esc(record.source)+"</td></tr>").join("");
-  const more=pending.length>100?'<p class="panel-sub">Showing the first 100 of '+pending.length+' accepted rows. All accepted rows will be imported after confirmation.</p>':"";
-  $("preview").innerHTML=
-    '<div class="import-result-summary"><div><b>'+pending.length+' row(s) ready to import</b><span>'+result.issues.length+' excluded · '+result.blankRows+' blank row(s) ignored</span></div><span class="status '+(pending.length?"":"warn")+'">'+(pending.length?"READY TO REVIEW":"NO VALID ROWS")+'</span></div>'+
-    issueList+
-    '<div class="table-wrap" style="margin-top:10px"><table><thead><tr><th>Centre</th><th>Period</th><th>Plan</th><th>Held</th><th>Reach</th><th>Attendance</th><th>Source</th></tr></thead><tbody>'+tableRows+'</tbody></table></div>'+more+
-    '<div class="actions" style="margin-top:10px"><button class="btn" onclick="cancelImport()">Cancel import</button><button class="btn primary" onclick="confirmImport()" '+(pending.length?"":"disabled")+'>Import '+pending.length+' valid row(s)</button></div>';
-}
-function handleImportFile(file){
-  if(!file)return;
-  if(file.size>IMPORT_MAX_FILE_BYTES){toast("File is larger than 5 MB. Split the workbook into smaller files before importing.");return}
-  const name=String(file.name||"").toLowerCase();
-  if(name.endsWith(".csv")||file.type==="text/csv"){
-    const reader=new FileReader();
-    reader.onerror=()=>toast("The CSV file could not be read.");
-    reader.onload=()=>{
-      try{
-        const rows=parseCSV(String(reader.result||""));
-        showImportSession(rows,{fileName:file.name||"upload.csv",type:"CSV",sheetName:"CSV"});
-      }catch(error){importSession=null;$("importSetup").style.display="none";toast("CSV error: "+error.message)}
-    };
-    reader.readAsText(file);
-    return;
-  }
-  if(!/\.(xlsx|xls|xlsm|xlsb)$/i.test(name)){
-    toast("Choose a CSV or Excel workbook (.xlsx, .xls, .xlsm or .xlsb).");
-    return;
-  }
-  if(!window.XLSX||typeof window.XLSX.read!=="function"){
-    toast("Excel support could not load. CSV import is still available; check your connection and reload for Excel support.");
-    return;
-  }
-  const reader=new FileReader();
-  reader.onerror=()=>toast("The Excel workbook could not be read.");
-  reader.onload=()=>{
-    try{
-      const workbook=window.XLSX.read(reader.result,{type:"array",cellDates:true,cellText:true});
-      const sheetNames=Array.isArray(workbook.SheetNames)?workbook.SheetNames:[];
-      if(!sheetNames.length)throw new Error("No worksheets were found in this workbook.");
-      const sheetName=sheetNames[0];
-      const rows=sheetRowsFromWorkbook(workbook,sheetName);
-      showImportSession(rows,{fileName:file.name||"workbook.xlsx",type:"Excel",sheetName,sheetNames,workbook});
-    }catch(error){importSession=null;$("importSetup").style.display="none";toast("Excel import error: "+error.message)}
-  };
-  reader.readAsArrayBuffer(file);
-}
-function readCSV(file){handleImportFile(file)}
-function confirmImport(){
-  if(!pending.length)return;
-  const valid=ImpactBriefCore.prepareImportRows(
-    importSession.rows,importSession.mapping,
-    {headerIndex:importSession.headerIndex,fallbackPeriod:$("importDefaultPeriod").value.trim(),sourcePrefix:importSlug(importSession.fileName)+"-"+importSlug(importSession.sheetName),existingRecords:state.records}
-  );
-  if(!valid.ok){toast(valid.error);return}
-  valid.accepted.forEach(record=>state.records.push({...record,id:nextId("REG",state.records)}));
-  const count=valid.accepted.length;
-  if(!save())return;
-  pending=[];importSession=null;
-  $("preview").style.display="none";$("preview").innerHTML="";
-  $("importSetup").style.display="none";$("importSetup").innerHTML="";
-  $("csv").value="";
-  invalidate();all();toast(count+" records imported. Select the matching month above to review linked field notes.");
-}
-function cancelImport(){
-  pending=[];importSession=null;
-  $("preview").style.display="none";$("preview").innerHTML="";
-  $("importSetup").style.display="none";$("importSetup").innerHTML="";
-  $("csv").value="";
-}
-
-function download(name,data,type){let blob=new Blob([data],{type:type||"text/plain"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),900)}
-function sampleCSV(){download("impactbrief-sample.csv","centre,period,sessions_planned,sessions_held,reach_entries,attendance,source\nDemo Centre,Nov 2026,10,9,30,78,SAMPLE-01","text/csv")}
-function sampleXLSX(){
-  if(!window.XLSX||!window.XLSX.utils){toast("Excel support is not available. Reload with an internet connection and try again.");return}
-  const workbook=window.XLSX.utils.book_new();
-  const guide=window.XLSX.utils.aoa_to_sheet([
-    ["IMPACTBRIEF — SAMPLE WORKBOOK"],
-    ["All figures and centre names in this workbook are fictional."],
-    ["Choose the Monthly Register worksheet when importing programme records."],
-    ["The register headers are on row 2 to demonstrate header-row detection."],
-    ["Attendance examples include both a percentage string and a decimal ratio."],
-    ["After import, select December 2026 in the top reporting-period filter."],
-    ["Three December field notes are already in the fictional workspace: two match these centre names; one is deliberately unmatched."],
-    ["All names and figures are fictional. No personal or participant-level information is included."]
-  ]);
-  const register=window.XLSX.utils.aoa_to_sheet([
-    ["COMMUNITY READING PROGRAMME — MONTHLY REGISTER"],
-    ["Centre Name","Reporting Month","Planned Sessions","Sessions Delivered","Reach Entries","Attendance %","Source Reference"],
-    ["Aundh Community Reading Hub","December 2026",12,11,38,"86%","SAMPLE-AUNDH-DEC"],
-    ["Pashan Reading Group","2026-12-01",10,9,31,0.8,"SAMPLE-PASHAN-DEC"]
-  ]);
-  window.XLSX.utils.book_append_sheet(workbook,guide,"Read Me");
-  window.XLSX.utils.book_append_sheet(workbook,register,"Monthly Register");
-  const bytes=window.XLSX.write(workbook,{bookType:"xlsx",type:"array"});
-  download("impactbrief-sample-workbook.xlsx",bytes,"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-  toast("Fictional Excel sample workbook downloaded.");
-}
-function downloadReport(){report();download("impactbrief-report.html",'<!doctype html><meta charset="utf-8"><body style="font:14px Arial;max-width:850px;margin:32px auto;padding:20px">'+$("paper").innerHTML+"</body>","text/html");toast("Report downloaded.")}
-function downloadAIDraftPrompt(){
-  const totals=total();
-  const synthesis=fieldSynthesis();
-  const notes=synthesis.themes.flatMap(theme=>theme.notes).map(note=>{
-    const guidance=evidenceGuidance(note);
-    return {
-      note_id:note.id,
-      centre:note.centre,
-      date:note.date,
-      category:note.category,
-      observation:note.text,
-      linked_register_records:note.registerRecords.map(record=>({
-        record_id:record.id,
-        period:record.period,
-        source_reference:record.source
-      })),
-      evidence_boundary:guidance.supported,
-      next_verification_step:guidance.next
-    };
-  });
-  const evidence={
-    reporting_period:period,
-    register_summary:{
-      register_record_count:totals.rs.length,
-      sessions_planned:totals.planned,
-      sessions_held:totals.held,
-      delivery_rate_percent:Number(totals.delivery.toFixed(1)),
-      reach_entries_centre_reported_not_deduplicated:totals.reach,
-      mean_attendance_percent_simple_centre_mean:Number(totals.avg.toFixed(1))
-    },
-    register_records:totals.rs.map(record=>({
-      record_id:record.id,
-      centre:record.centre,
-      period:record.period,
-      sessions_planned:record.planned,
-      sessions_held:record.held,
-      reach_entries:record.reach,
-      attendance_percent:record.attendance,
-      source_reference:record.source
-    })),
-    field_notes:notes,
-    unmatched_note_ids:notes.filter(note=>note.linked_register_records.length===0).map(note=>note.note_id),
-    rule_based_review_flags:signals().filter(signal=>signal.level!=="clear").map(signal=>({
-      flag_id:signal.id,title:signal.title,description:signal.text,source_id:signal.source,review_action:signal.action
-    }))
-  };
-  const instructions=[
-    "IMPACTBRIEF - EVIDENCE-ONLY AI DRAFTING HANDOFF",
-    "This file was created locally by ImpactBrief. The app did not contact an AI service or upload this data.",
-    "Privacy gate: use only fictional or appropriately de-identified programme data in any external AI tool. Do not paste names, contact details, health details or identifiable participant stories.",
-    "",
-    "ROLE",
-    "Act as a cautious monitoring-and-evaluation report writing assistant. You are a drafting aid, not an auditor, verifier or evaluator.",
-    "",
-    "NON-NEGOTIABLE EVIDENCE RULES",
-    "1. Use only facts explicitly present in the JSON evidence below. Do not invent a number, source, event, participant outcome or explanation.",
-    "2. Attach one or more supplied source IDs to every factual statement: [REG-...] for register rows and [NOTE-...] for field notes.",
-    "3. Keep register facts separate from field-reported observations. A centre-name and period match provides context; it does not independently verify the note.",
-    "4. Keep unmatched notes visible as unresolved evidence gaps. Do not include their values in register totals or infer a match.",
-    "5. Describe reach only as centre-reported entries, not unique people. Describe attendance as a simple mean of centre percentages, not participant-weighted.",
-    "6. Do not claim reading gains, programme impact, attribution or causality. No paired baseline/follow-up outcome dataset is supplied.",
-    "7. For missing or conflicting evidence, write 'not established in the supplied data' and propose a verification question.",
-    "8. Label any interpretation as a question or hypothesis, never as a verified finding.",
-    "",
-    "OUTPUT",
-    "Draft a concise monthly programme update with: (a) confirmed register figures, (b) field observations with source IDs, (c) unmatched or incomplete evidence, (d) next verification steps, and (e) a short limitations note. Include a source ID beside every claim. End with a checklist for a human programme manager to verify before sharing.",
-    "",
-    "EVIDENCE JSON",
-    JSON.stringify(evidence,null,2)
-  ];
-  download("impactbrief-evidence-only-ai-draft-prompt.txt",instructions.join("\n"),"text/plain;charset=utf-8");
-  toast("Evidence-only prompt downloaded locally. No AI service was contacted.");
-}
-
-function exportWorkspace(){ download("impactbrief-backup.json", JSON.stringify({ version: 5, state }, null, 2), "application/json"); }
-function resetDemo(){
-  if (!confirm("Reset this browser to the original fictional demo?")) return;
-  state = Object.assign(copy(seed), { version: 5, review: null });
-  reviewed = false;
-  save(); all(); toast("Fictional demo restored.");
-}
-function signOff(){
-  const reviewer = $("reviewer").value.trim(), date = $("reviewDate").value;
-  if (!reviewer || reviewer.length > 120 || !ImpactBriefCore.isValidDate(date) || !$("reviewCheck").checked) {
-    toast("Enter a reviewer, a valid date and confirm the review checklist."); return;
-  }
-  state.review = { reviewer, date };
-  reviewed = true;
-  if (!save()) { state.review = null; reviewed = false; return; }
-  $("reviewStatus").textContent = "LOCALLY REVIEWED";
-  $("reviewStatus").className = "status";
-  $("reviewMsg").textContent = "Local self-attestation by " + reviewer + " on " + date + ". Not independent verification.";
-  report(); toast("Local review recorded in this browser.");
-}
-function openCmd(){$("commandBack").classList.add("open");$("commandInput").value="";cmdRender();$("commandInput").focus()}function closeCmd(){$("commandBack").classList.remove("open")}
-const pages=[["Overview","overview"],["Review points","signals"],["Centre records","data"],["Field notes","journal"],["Reports","reports"],["Actions","actions"],["How it works","workflow"],["Trust & methodology","method"]];
-function cmdRender(){let q=$("commandInput").value.toLowerCase();$("commandList").innerHTML=pages.filter(x=>x[0].toLowerCase().includes(q)).map(x=>'<button onclick="go(&#39;'+x[1]+'&#39;);closeCmd()">↗ &nbsp; '+x[0]+'</button>').join("")||'<p style="font-size:10px;color:#888;padding:8px">No matching page.</p>'}
-$("searchOpen").onclick=openCmd;$("commandInput").oninput=cmdRender;$("commandBack").onclick=e=>{if(e.target===$("commandBack"))closeCmd()};document.addEventListener("keydown",e=>{if(e.key==="/"&&!["INPUT","TEXTAREA"].includes(document.activeElement.tagName)){e.preventDefault();openCmd()}if(e.key==="Escape"){closeCmd();closeModal()}});
-$("period").onchange=e=>{period=e.target.value==="All periods"?"All periods":e.target.value;overview();renderSignals();report()};
-$("recordSearch").oninput=renderData;$("taskFilter").onchange=renderActions;$("csv").onchange=e=>{if(e.target.files[0])handleImportFile(e.target.files[0])};
-$("restore").onchange=e=>{let f=e.target.files[0];if(!f)return;let rd=new FileReader();rd.onload=()=>{try{let x=JSON.parse(rd.result),s=x.state||x;if(!Array.isArray(s.records)||!Array.isArray(s.notes)||!Array.isArray(s.tasks))throw Error("Backup structure not recognised.");state=s;save();invalidate();all();toast("Workspace restored.")}catch(err){toast("Restore failed: "+err.message)}e.target.value=""};rd.readAsText(f)};
-$("drop").ondragover=e=>{e.preventDefault();$("drop").classList.add("drag")};$("drop").ondragleave=()=> $("drop").classList.remove("drag");$("drop").ondrop=e=>{e.preventDefault();$("drop").classList.remove("drag");const file=e.dataTransfer.files[0];if(file)handleImportFile(file);else toast("Choose a CSV or Excel workbook.")};
-function invalidate(){
-  reviewed = false;
-  state.review = null;
-  $("reviewMsg").textContent = "Workspace changed. Review the refreshed brief again.";
-  save();
-}
-function all(){overview();renderSignals();renderData();renderJournal();report();renderActions()}
-
-function restoreBackup(file){
-  const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
-  if (!file) return;
-  if (file.size > MAX_BACKUP_BYTES) { toast("Backup is larger than 5 MB and was not restored."); return; }
-  const reader = new FileReader();
-  reader.onerror = () => toast("Backup file could not be read.");
-  reader.onload = () => {
-    try {
-      const parsed = JSON.parse(String(reader.result || ""));
-      const checked = ImpactBriefCore.validateWorkspace(parsed && parsed.state ? parsed.state : parsed);
-      if (!checked.ok) throw new Error(checked.errors.slice(0,3).join(" "));
-      state = checked.workspace;
-      reviewed = Boolean(state.review);
-      if (!save()) return;
-      all();
-      $("reviewMsg").textContent = state.review
-        ? "Local self-attestation by " + state.review.reviewer + " on " + state.review.date + ". Not independent verification."
-        : "";
-      toast("Validated backup restored.");
-    } catch (error) { toast("Backup rejected: " + error.message); }
-    finally { $("restore").value = ""; }
-  };
-  reader.readAsText(file);
-}
-$("restore").onchange = event => restoreBackup(event.target.files[0]);
-if (state.review) {
-  reviewed = true;
-  $("reviewMsg").textContent = "Local self-attestation by " + state.review.reviewer + " on " + state.review.date + ". Not independent verification.";
-}
-const today = new Date();
-$("reviewDate").value = [today.getFullYear(), String(today.getMonth()+1).padStart(2,"0"), String(today.getDate()).padStart(2,"0")].join("-");
-
-all();
