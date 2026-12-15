@@ -165,7 +165,7 @@ test("field evidence themes appear in review and report with source-linked actio
   const report = element("paper").innerHTML;
   assert.match(report, /Themes in field notes/);
   assert.match(report, /NOTE-002/);
-  assert.match(report, /to a register record/);
+  assert.match(report, /linked 2 of 2 note\\(s\\) to register records/);
   assert.match(report, /register-linked/);
   assert.match(report, /Outcome evidence and limitations/);
 
@@ -191,7 +191,7 @@ test("December import links two sample notes and preserves the unmatched Yerwada
   ].join("\n");
   sandbox.readCSV({ name: "impactbrief-sample-workbook.csv", size: csv.length, type: "text/csv", content: csv });
   sandbox.previewImportRows();
-  assert.match(element("preview").innerHTML, /2 row\\(s\\) ready to import/);
+  assert.match(element("preview").innerHTML, /2 row\(s\) ready to import/);
   sandbox.confirmImport();
 
   element("period").value = "Dec 2026";
