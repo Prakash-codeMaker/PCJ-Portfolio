@@ -1,0 +1,123 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const Core = require("../core.js");
+
+test("CSV parser supports quoted commas, escaped quotes and multiline cells", () => {
+  const rows = Core.parseCSV('centre,period,note\n"North, East",Nov 2026,"She said ""hello"""\n"Reading\nRoom",Dec 2026,"Follow-up"');
+  assert.deepEqual(rows, [
+    ["centre", "period", "note"],
+    ["North, East", "Nov 2026", 'She said "hello"'],
+    ["Reading\nRoom", "Dec 2026", "Follow-up"]
+  ]);
+});
+
+test("CSV parser rejects malformed quoting with a useful error", () => {
+  assert.throws(() => Core.parseCSV('centre,note\nDemo,"unfinished'), /Unclosed quoted field/);
+  assert.throws(() => Core.parseCSV('centre,note\nDemo,wrong"quote'), /Unexpected quote/);
+});
+
+test("record validation accepts correct rows and rejects unsafe numeric ranges", () => {
+  const good = Core.validateRecord({
+    centre: "Demo Centre", period: "Nov 2026", source: "SRC-1",
+    planned: "10", held: "9", reach: "30", attendance: "78.5"
+  });
+  assert.equal(good.ok, true);
+  assert.equal(good.record.planned, 10);
+  assert.equal(good.record.attendance, 78.5);
+
+  const bad = Core.validateRecord({
+    centre: "Demo Centre", period: "Nov 2026", source: "SRC-2",
+    planned: 10, held: 11, reach: -1, attendance: 101
+  });
+  assert.equal(bad.ok, false);
+  assert.match(bad.errors.join(" "), /cannot exceed/);
+  assert.match(bad.errors.join(" "), /reach entries/);
+  assert.match(bad.errors.join(" "), /between 0 and 100/);
+});
+
+test("aggregation uses an explicit simple mean and safely handles empty periods", () => {
+  const records = [
+    { centre: "A", period: "Nov 2026", planned: 20, held: 18, reach: 72, attendance: 80 },
+    { centre: "B", period: "Nov 2026", planned: 10, held: 7, reach: 30, attendance: 60 },
+    { centre: "C", period: "Dec 2026", planned: 5, held: 5, reach: 12, attendance: 100 }
+  ];
+  const november = Core.aggregateRecords(records, "Nov 2026");
+  assert.equal(november.planned, 30);
+  assert.equal(november.held, 25);
+  assert.equal(november.reach, 102);
+  assert.equal(november.avg, 70);
+  assert.equal(november.delivery, (25 / 30) * 100);
+
+  const empty = Core.aggregateRecords(records, "Jan 2027");
+  assert.equal(empty.avg, 0);
+  assert.equal(empty.delivery, 0);
+  assert.equal(empty.rs.length, 0);
+});
+
+test("signal generation links flags to supplied evidence and never invents outcomes", () => {
+  const records = [
+    { centre: "A", period: "Nov 2026", attendance: 65 },
+    { centre: "A", period: "Nov 2026", attendance: 65 }
+  ];
+  const notes = [
+    { id: "NOTE-001", text: "Follow-up reading assessments are missing." },
+    { id: "NOTE-002", text: "Two sessions cancelled because the venue was unavailable." }
+  ];
+  const signals = Core.deriveSignals(records, notes, "Nov 2026");
+  assert.deepEqual(signals.map(item => item.id), ["SIG-01", "SIG-02", "SIG-03", "SIG-04"]);
+  assert.equal(signals[0].source, "NOTE-001");
+  assert.match(signals[0].text, /cannot be estimated/);
+});
+
+test("workspace validation accepts the fictional demo schema", () => {
+  const result = Core.validateWorkspace({
+    records: [{
+      id: "REG-001", centre: "Demo Centre", period: "Nov 2026",
+      planned: 10, held: 9, reach: 30, attendance: 78, source: "SRC-1"
+    }],
+    notes: [{
+      id: "NOTE-001", centre: "Demo Centre", category: "Data quality",
+      date: "2026-11-22", text: "Follow-up records are incomplete."
+    }],
+    tasks: [{
+      id: "ACT-001", title: "Reconcile the records", owner: "Programme manager",
+      due: "2026-12-20", source: "NOTE-001", done: false
+    }],
+    review: null
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.workspace.version, 5);
+});
+
+test("workspace validation rejects malformed and injection-shaped identifiers", () => {
+  const result = Core.validateWorkspace({
+    records: [{
+      id: '<img src=x onerror=alert(1)>', centre: "Demo Centre", period: "Nov 2026",
+      planned: 10, held: 9, reach: 30, attendance: 78, source: "SRC-1"
+    }],
+    notes: [],
+    tasks: []
+  });
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join(" "), /invalid record ID/);
+  assert.equal(result.workspace, null);
+});
+
+test("workspace validation rejects invalid dates and non-boolean task states", () => {
+  const result = Core.validateWorkspace({
+    records: [],
+    notes: [{
+      id: "NOTE-001", centre: "Demo Centre", category: "Data quality",
+      date: "2026-02-30", text: "Observation"
+    }],
+    tasks: [{
+      id: "ACT-001", title: "Review", owner: "Manager",
+      due: "2026-12-20", source: "NOTE-001", done: "false"
+    }]
+  });
+  assert.equal(result.ok, false);
+  assert.match(result.errors.join(" "), /invalid date/);
+  assert.match(result.errors.join(" "), /boolean completion state/);
+});
