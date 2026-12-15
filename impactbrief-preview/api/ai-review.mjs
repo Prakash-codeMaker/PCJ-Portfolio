@@ -75,9 +75,12 @@ function json(data, status = 200) {
 
 function isSameOrigin(request) {
   const origin = request.headers.get("origin");
-  if (!origin) return true;
+  if (!origin) return false;
+  if (request.headers.get("sec-fetch-site") === "cross-site") return false;
   try {
-    return new URL(origin).host === new URL(request.url).host;
+    const requestUrl = new URL(request.url);
+    const originUrl = new URL(origin);
+    return originUrl.protocol === requestUrl.protocol && originUrl.host === requestUrl.host;
   } catch {
     return false;
   }
@@ -196,3 +199,11 @@ export async function POST(request) {
 export function GET() {
   return json({ status: "available", feature: "ImpactBrief evidence review", model: MODEL_ID }, 200);
 }
+
+export default {
+  async fetch(request) {
+    if (request.method === "GET") return GET(request);
+    if (request.method === "POST") return POST(request);
+    return json({ error: "Method not allowed." }, 405);
+  }
+};
