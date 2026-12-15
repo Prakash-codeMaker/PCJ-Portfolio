@@ -20,9 +20,10 @@ The interface is designed around a familiar monthly check-in: review centre figu
 
 1. **Capture** centre-level session and reach records manually or by CSV.
 2. **Validate** fields and surface malformed rows, duplicates and data-quality risks.
-3. **Interpret** transparent, deterministic checks with a visible explanation and source.
-4. **Communicate** a local report that distinguishes activities, reach and outcome evidence.
-5. **Follow through** by assigning actions to an owner and due date.
+3. **Interpret** transparent, deterministic checks and keyword-assisted field-note themes.
+4. **Cross-check** each observation against a centre-period register row when the centre name matches.
+5. **Communicate** a local report with theme groupings, source IDs, calculation definitions and limitations.
+6. **Follow through** by creating an action from a finding with an owner, due date and source reference.
 
 ## Evidence and calculation rules
 
@@ -30,11 +31,13 @@ The interface is designed around a familiar monthly check-in: review centre figu
 - Mean attendance = simple mean of the reported centre-level percentages. It is not participant-weighted because participant-level attendance denominators are not supplied.
 - Reach is a sum of centre-reported entries. It is not deduplicated and must not be described as unique participants.
 - No learning gain, causal impact or attribution claim is calculated without matched, comparable outcome data.
-- Every configured signal is a rule-based prompt for human review, not an AI prediction or an independently verified finding.
+- Field-note themes are assigned with a small, explicit keyword/category dictionary. Notes are filtered by the selected reporting month, grouped once under their strongest matching theme, and shown with their original note ID.
+- A field note is linked to centre-period register rows only when the centre name matches exactly. A missing match is shown as missing context, not silently inferred.
+- Every configured signal and field-note theme is a prompt for human review, not an AI prediction or an independently verified finding.
 
 ## AI use and limits
 
-AI assistance was used to help frame the user problem, design the information architecture, implement and review the prototype, and iterate on the interface. The application itself does **not** call a live AI model. Its signal logic is deterministic so that NGO staff can inspect why each flag appears, correct the underlying record, and remain accountable for published claims. This is an intentional privacy, cost and explainability decision for this no-paid-services assignment.
+AI assistance was used to help frame the user problem, design the information architecture, implement and review the prototype, and iterate on the interface. The application itself does **not** call a live AI model. Its signal logic and note-theme grouping are deterministic so that NGO staff can inspect why each flag appears, open the original evidence, correct the underlying record, and remain accountable for published claims. The theme grouping can miss context, place a note in an imperfect category or fail on unfamiliar language. It does not establish severity, prevalence or impact. This is an intentional privacy, cost and explainability decision for this no-paid-services assignment.
 
 ## Privacy and security boundaries
 
@@ -52,7 +55,7 @@ Run the unit tests with Node.js 22 or later:
 node --test tests/*.test.cjs
 ```
 
-The tests cover CSV parsing, field validation, aggregation, explainable signals and backup validation. The GitHub Actions workflow runs them on changes to this project.
+The tests cover CSV parsing, field validation, aggregation, explainable signals, field-note grouping, source linking, report rendering, follow-up creation and backup validation. The GitHub Actions workflow runs them on changes to this project.
 
 ## Prototype status
 
