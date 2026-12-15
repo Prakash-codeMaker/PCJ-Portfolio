@@ -62,13 +62,15 @@ test("signal generation links flags to supplied evidence and never invents outco
     { centre: "A", period: "Nov 2026", attendance: 65 }
   ];
   const notes = [
-    { id: "NOTE-001", text: "Follow-up reading assessments are missing." },
-    { id: "NOTE-002", text: "Two sessions cancelled because the venue was unavailable." }
+    { id: "NOTE-001", date: "2026-11-22", text: "Follow-up reading assessments are missing." },
+    { id: "NOTE-002", date: "2026-11-26", text: "Two sessions cancelled because the venue was unavailable." },
+    { id: "NOTE-003", date: "2026-12-02", text: "A second venue disruption was reported in December." }
   ];
-  const signals = Core.deriveSignals(records, notes, "Nov 2026");
+  const signals = Core.deriveSignals(records, notes, "November 2026");
   assert.deepEqual(signals.map(item => item.id), ["SIG-01", "SIG-02", "SIG-03", "SIG-04"]);
   assert.equal(signals[0].source, "NOTE-001");
   assert.match(signals[0].text, /cannot be estimated/);
+  assert.doesNotMatch(signals.map(item => item.source).join(" "), /NOTE-003/);
 });
 
 test("field-note synthesis groups observations and links matching register evidence", () => {
