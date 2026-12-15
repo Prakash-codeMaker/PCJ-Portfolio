@@ -113,7 +113,7 @@ test("field-note synthesis groups observations and links matching register evide
 test("December sample workbook scenario links two notes and leaves one unmatched", () => {
   const records = [
     { id: "REG-DEC-001", centre: "Aundh Community Reading Hub", period: "December 2026", planned: 12, held: 11, reach: 38, attendance: 86, source: "SAMPLE-AUNDH-DEC" },
-    { id: "REG-DEC-002", centre: "Pashan Reading Group", period: "2026-12-01", planned: 10, held: 9, reach: 31, attendance: 80, source: "SAMPLE-PASHAN-DEC" }
+    { id: "REG-DEC-002", centre: "Pashan Reading Group", period: "Dec 2026", planned: 10, held: 9, reach: 31, attendance: 80, source: "SAMPLE-PASHAN-DEC" }
   ];
   const notes = [
     { id: "NOTE-003", centre: "Aundh Community Reading Hub", category: "Programme delivery", date: "2026-12-08", text: "The December register records 11 of 12 planned sessions delivered. Room access was unavailable for one session." },
