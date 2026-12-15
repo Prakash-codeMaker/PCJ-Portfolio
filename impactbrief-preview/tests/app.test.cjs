@@ -118,6 +118,12 @@ test("HTML loads the local app after the pinned SheetJS browser parser", () => {
   assert.ok(html.indexOf('src="./core.js"') < html.indexOf('src="./app.js"'));
   assert.match(html, /accept="[^"]*\.xlsx/);
   assert.match(html, /name="description"/);
+  assert.match(html, /id="aiPrivacyCheck"/);
+  assert.match(html, /id="aiReviewButton"/);
+  assert.match(html, /LIVE MODEL/);
+  assert.match(html, /no names, contact details/);
+  assert.doesNotMatch(html, /AI_GATEWAY_API_KEY/);
+
 });
 
 test("every navigation destination has a corresponding page section", () => {
@@ -196,6 +202,122 @@ test("AI drafting prompt export includes evidence IDs and explicit claim/privacy
   assert.match(downloaded[1], /NOTE-001/);
   assert.match(downloaded[1], /CSV-READ-01/);
   assert.match(downloaded[1], /human programme manager/);
+});
+
+
+test("live AI review requires explicit de-identification confirmation and does not call the endpoint otherwise", async () => {
+  const { sandbox, element, storage } = bootApplication();
+  let calls = 0;
+  sandbox.fetch = async () => { calls += 1; throw new Error("should not be called"); };
+  element("aiPrivacyCheck").checked = false;
+  await sandbox.runAIReview();
+  assert.equal(calls, 0);
+  assert.match(element("toast").textContent, /fictional or properly de-identified/);
+  assert.equal(storage.has("impactbrief_v5"), false);
+});
+
+test("live AI review sends only the selected period and renders source-cited output safely", async () => {
+  const { sandbox, element } = bootApplication();
+  element("aiPrivacyCheck").checked = true;
+  let request = null;
+  const response = {
+    model: "anthropic/claude-haiku-5.5",
+    generatedAt: "2026-12-15T12:00:00.000Z",
+    metrics: {
+      period: "Nov 2026", registerRows: 3, fieldNotes: 2, sessionsPlanned: 54,
+      sessionsHeld: 48, deliveryRatePercent: 88.9, reachEntries: 194,
+      meanAttendancePercent: 78.7, registerLinkedNotes: 2, unmatchedNotes: 0,
+      unmatchedNoteIds: [], duplicateCentrePeriodGroups: 0
+    },
+    sourceAudit: {
+      totalSourceCount: 5, citedSourceCount: 5, citationCoveragePercent: 100,
+      invalidCitationCount: 0, rejectedItemCount: 0,
+      uncitedRegisterIds: [], uncitedNoteIds: [], allDisplayedCitationsResolve: true
+    },
+    review: {
+      draftSummary: { text: "The notes raise a delivery question and a missing assessment gap.", sourceIds: ["NOTE-001", "NOTE-002"] },
+      claims: [{ text: "<img src=x onerror=alert(1)> is untrusted note content.", kind: "interpretation", sourceIds: ["NOTE-001"] }],
+      findings: [{
+        severity: "high", category: "possible_contradiction", title: "Check the missed sessions",
+        detail: "A field update needs to be reconciled with the register.", sourceIds: ["NOTE-001", "REG-001"],
+        verificationQuestion: "Was the missed session rescheduled?"
+      }],
+      actions: [{
+        title: "Confirm the replacement session", ownerRole: "Programme manager",
+        sourceIds: ["NOTE-001"], why: "Close the delivery question."
+      }],
+      openQuestions: ["Can the centre provide the rescheduling reference?"],
+      limitations: ["The source note is not independently verified."]
+    },
+    methodNote: "AI draft; human verification required."
+  };
+  sandbox.fetch = async (url, options) => {
+    request = { url, options };
+    return { ok: true, status: 200, json: async () => response };
+  };
+
+  await sandbox.runAIReview();
+  assert.equal(request.url, "/api/ai-review");
+  assert.equal(request.options.method, "POST");
+  const body = JSON.parse(request.options.body);
+  assert.equal(body.period, "Nov 2026");
+  assert.equal(body.records.length, 3);
+  assert.equal(body.notes.length, 2);
+  assert.ok(body.notes.every(note => note.date.startsWith("2026-11")));
+  assert.match(element("aiReviewStatus").textContent, /Review completed/);
+  assert.match(element("aiReviewResults").innerHTML, /Claude Haiku 5.5/);
+  assert.match(element("aiReviewResults").innerHTML, /NOTE-001/);
+  assert.match(element("aiReviewResults").innerHTML, /REG-001/);
+  assert.match(element("aiReviewResults").innerHTML, /Potential reporting risks to verify/);
+  assert.match(element("aiReviewResults").innerHTML, /&lt;img src=x/);
+  assert.doesNotMatch(element("aiReviewResults").innerHTML, /<img src=x/);
+  assert.match(element("paper").innerHTML, /AI-assisted evidence scrutiny/);
+  assert.equal(element("aiReviewExport").disabled, false);
+});
+
+test("AI review actions keep their source reference and export the response", async () => {
+  const { sandbox, element } = bootApplication();
+  element("aiPrivacyCheck").checked = true;
+  sandbox.fetch = async () => ({
+    ok: true, status: 200,
+    json: async () => ({
+      model: "anthropic/claude-haiku-5.5",
+      generatedAt: "2026-12-15T12:00:00.000Z",
+      metrics: { registerRows: 0, fieldNotes: 1, sessionsPlanned: 0, sessionsHeld: 0, deliveryRatePercent: 0, reachEntries: 0, meanAttendancePercent: 0, registerLinkedNotes: 0, unmatchedNotes: 1 },
+      sourceAudit: { totalSourceCount: 1, citedSourceCount: 1, citationCoveragePercent: 100, invalidCitationCount: 0, rejectedItemCount: 0, uncitedRegisterIds: [], uncitedNoteIds: [] },
+      review: {
+        draftSummary: { text: "A single unmatched field observation needs checking.", sourceIds: ["NOTE-005"] },
+        claims: [], findings: [],
+        actions: [{ title: "Request the missing register", ownerRole: "Centre coordinator", sourceIds: ["NOTE-005"], why: "The observation has no matching register row." }],
+        openQuestions: [], limitations: []
+      },
+      methodNote: "Draft only."
+    })
+  });
+  let exported = null;
+  sandbox.download = (...args) => { exported = args; };
+  await sandbox.runAIReview();
+  sandbox.createActionFromAI(0);
+  assert.equal(element("modalTitle").textContent, "Create follow-up action");
+  assert.match(element("modalBody").innerHTML, /Request the missing register/);
+  assert.match(element("modalBody").innerHTML, /NOTE-005/);
+  sandbox.downloadAIReview();
+  assert.equal(exported[0], "impactbrief-ai-evidence-review.json");
+  assert.match(exported[1], /NOTE-005/);
+});
+
+test("live AI review shows safe error details without changing programme records", async () => {
+  const { sandbox, element, storage } = bootApplication();
+  element("aiPrivacyCheck").checked = true;
+  const before = JSON.stringify(sandbox.state?.records || []);
+  sandbox.fetch = async () => ({
+    ok: false, status: 422,
+    json: async () => ({ error: "Potential personal data was detected (email address)." })
+  });
+  await sandbox.runAIReview();
+  assert.match(element("aiReviewStatus").textContent, /Potential personal data was detected/);
+  assert.equal(element("aiReviewResults").innerHTML, "");
+  assert.equal(storage.has("impactbrief_v5"), false);
 });
 
 test("December import links two sample notes and preserves the unmatched Yerwada gap", () => {
