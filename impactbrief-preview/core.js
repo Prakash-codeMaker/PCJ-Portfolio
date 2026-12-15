@@ -266,6 +266,12 @@
     const fallbackPeriod = normalizeImportPeriod(settings.fallbackPeriod) || "Nov 2026";
     const prefix = String(settings.sourcePrefix || "SPREADSHEET-IMPORT").replace(/[^A-Za-z0-9._-]/g, "-").slice(0, 48) || "SPREADSHEET-IMPORT";
     const existingRecords = Array.isArray(settings.existingRecords) ? settings.existingRecords : [];
+    if (existingRecords.length >= MAX_RECORDS) {
+      return { ok: false, error: "This workspace already contains the maximum of 5,000 programme records.", accepted: [], issues: [] };
+    }
+    if (sourceRows.length - headerIndex - 1 > MAX_RECORDS) {
+      return { ok: false, error: "This sheet has more than 5,000 data rows. Split it into smaller imports.", accepted: [], issues: [] };
+    }
     const knownPairs = new Set(existingRecords.map(record =>
       String(record.centre || "").trim().toLowerCase() + "|" + normalizeImportPeriod(record.period).toLowerCase()
     ));
@@ -297,6 +303,10 @@
       });
       if (!checked.ok) {
         errors.push("Row " + line + ": " + checked.errors.join(" "));
+        return;
+      }
+      if (existingRecords.length + accepted.length >= MAX_RECORDS) {
+        errors.push("Row " + line + ": workspace maximum of 5,000 programme records reached.");
         return;
       }
       const key = checked.record.centre.toLowerCase() + "|" + normalizeImportPeriod(checked.record.period).toLowerCase();
