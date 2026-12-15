@@ -189,9 +189,9 @@
   }
 
   function deriveSignals(records, notes, period) {
-    const selectedRecords = (Array.isArray(records) ? records : [])
-      .filter(record => period === "All periods" || record.period === period);
     const selectedPeriod = normalizeReportingPeriod(period);
+    const selectedRecords = (Array.isArray(records) ? records : [])
+      .filter(record => selectedPeriod === "All periods" || normalizeReportingPeriod(record.period) === selectedPeriod);
     const selectedNotes = (Array.isArray(notes) ? notes : []).filter(note => {
       if (selectedPeriod === "All periods") return true;
       if (!isValidDate(String(note.date || ""))) return false;
