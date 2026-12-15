@@ -128,7 +128,7 @@ test("December sample workbook scenario links two notes and leaves one unmatched
   assert.equal(allNotes.find(note => note.id === "NOTE-003").registerRecords[0].source, "SAMPLE-AUNDH-DEC");
   assert.equal(allNotes.find(note => note.id === "NOTE-004").registerRecords[0].source, "SAMPLE-PASHAN-DEC");
   assert.deepEqual(allNotes.find(note => note.id === "NOTE-005").registerRecords, []);
-  const totals = Core.aggregateRecords(records, "December 2026");
+  const totals = Core.aggregateRecords(records, "Dec 2026");
   assert.equal(totals.planned, 22);
   assert.equal(totals.held, 20);
   assert.equal(totals.reach, 69);
