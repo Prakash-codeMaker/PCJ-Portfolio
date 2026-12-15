@@ -109,6 +109,60 @@ test("field-note synthesis groups observations and links matching register evide
   assert.match(allPeriods.method, /not an AI judgement/);
 });
 
+test("spreadsheet import suggests flexible headers and normalizes dates and percentages", () => {
+  const headers = [
+    "Centre Name", "Reporting Month", "Planned Sessions", "Sessions Delivered",
+    "Beneficiaries", "Attendance %", "Source Reference"
+  ];
+  const mapping = Core.suggestImportMapping(headers);
+  assert.deepEqual(mapping, {
+    centre: 0, period: 1, planned: 2, held: 3, reach: 4, attendance: 5, source: 6
+  });
+  assert.equal(Core.normalizeImportPeriod("November 2026"), "Nov 2026");
+  assert.equal(Core.normalizeImportPeriod("2026-11-22"), "Nov 2026");
+  assert.equal(Core.normalizeImportPeriod("12/2026"), "Dec 2026");
+
+  const rows = [
+    ["Community programme monthly register"],
+    headers,
+    ["North Centre", "November 2026", "1,000", "900", "1,250", "85%", "SRC-001"],
+    ["North Centre", "2026-11-01", 10, 9, 25, 0.82, "SRC-DUP"],
+    ["South Centre", "2026-12", 10, 9, 22, 0.78, ""],
+    ["", "", "", "", "", "", ""]
+  ];
+  const result = Core.prepareImportRows(rows, mapping, {
+    headerIndex: 1,
+    fallbackPeriod: "Oct 2026",
+    sourcePrefix: "TEST-WORKBOOK-SHEET1",
+    existingRecords: []
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.accepted.length, 2);
+  assert.equal(result.accepted[0].planned, 1000);
+  assert.equal(result.accepted[0].reach, 1250);
+  assert.equal(result.accepted[0].attendance, 85);
+  assert.equal(result.accepted[1].period, "Dec 2026");
+  assert.equal(result.accepted[1].attendance, 78);
+  assert.equal(result.accepted[1].source, "TEST-WORKBOOK-SHEET1:ROW-5");
+  assert.equal(result.blankRows, 1);
+  assert.match(result.issues.join(" "), /duplicate centre and reporting period/);
+});
+
+test("spreadsheet import requires mapped columns and respects existing records", () => {
+  const headers = ["Site", "Month", "Planned", "Held", "Reach", "Attendance"];
+  const mapping = Core.suggestImportMapping(headers);
+  const missing = Core.prepareImportRows([headers, ["A", "Nov 2026", 10, 9, 30, 80]], { centre: 0 }, {});
+  assert.equal(missing.ok, false);
+  assert.match(missing.error, /planned/);
+
+  const duplicate = Core.prepareImportRows([headers, ["A", "November 2026", 10, 9, 30, 80]], mapping, {
+    existingRecords: [{ centre: "A", period: "Nov 2026" }]
+  });
+  assert.equal(duplicate.ok, true);
+  assert.equal(duplicate.accepted.length, 0);
+  assert.match(duplicate.issues.join(" "), /duplicate centre and reporting period/);
+});
+
 test("workspace validation accepts the fictional demo schema", () => {
   const result = Core.validateWorkspace({
     records: [{
