@@ -1,16 +1,19 @@
 # Two-minute demo walkthrough
 
 **0:00–0:20 — The problem and workspace**  
-"Impact reporting often means piecing together spreadsheets and field notes. ImpactBrief puts those inputs beside one another, but keeps evidence and limitations visible. This is a fictional reading-programme dataset."
+"Impact reporting often means piecing together spreadsheets and field notes. ImpactBrief brings those inputs into one reviewable workflow. This is a fictional community reading programme."
 
-**0:20–0:45 — Overview and signals**  
-"Here are planned and completed sessions, reported reach entries and centre attendance. The signals page explains the rule that fired and links it to a source. These are transparent checks, not predictions."
+**0:20–0:40 — Overview and checks**  
+"Here are planned and completed sessions, centre-reported reach entries and attendance. The review checks explain what triggered them and identify their source. These are prompts for staff, not predictions."
 
-**0:45–1:10 — Add or import evidence**  
-"Open the Data Room. Add a centre record or import a CSV. The preview shows what will be accepted and what needs correction. Duplicate centre-period rows should be resolved before aggregation."
+**0:40–1:05 — Field evidence synthesis**  
+"Open Review points and scroll to Field evidence. The notes are grouped into themes using their text and recorded categories. Each note keeps its ID, date and centre. Where the centre name matches, the related register row and its source reference appear beside it. This is transparent keyword grouping, not a live AI judgement."
 
-**1:10–1:35 — Field context to action**  
-"Capture an operational observation in the Field Journal. A delivery or data gap can become a task with a named owner, due date and source reference."
+**1:05–1:25 — Turn an observation into action**  
+"Create a follow-up directly from a note. The task carries the note ID as its evidence reference and gets an owner and due date. The team can then track completion."
 
-**1:35–2:00 — Report and trust**  
-"The report separates activities and reach from outcomes. Since the sample contains no matched baseline and follow-up assessments, it makes no learning-gain claim. A human review checkpoint appears before sharing. The prototype stores data locally and does not call a live AI service."
+**1:25–1:45 — Report**  
+"The monthly brief now includes field themes, original note references and matching register context, alongside the programme figures. It distinguishes activities and reach from outcome evidence. There is no matched assessment dataset, so it makes no learning-gain claim."
+
+**1:45–2:00 — Trust and limits**  
+"The prototype uses fictional data and local browser storage. It does not call a live AI model or send programme data to an LLM. Human review is required before sharing. The next step is user validation with programme staff and, with privacy safeguards, a carefully evaluated AI drafting layer."
