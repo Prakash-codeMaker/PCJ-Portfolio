@@ -421,6 +421,80 @@ function sampleXLSX(){
   toast("Fictional Excel sample workbook downloaded.");
 }
 function downloadReport(){report();download("impactbrief-report.html",'<!doctype html><meta charset="utf-8"><body style="font:14px Arial;max-width:850px;margin:32px auto;padding:20px">'+$("paper").innerHTML+"</body>","text/html");toast("Report downloaded.")}
+function downloadAIDraftPrompt(){
+  const totals=total();
+  const synthesis=fieldSynthesis();
+  const notes=synthesis.themes.flatMap(theme=>theme.notes).map(note=>{
+    const guidance=evidenceGuidance(note);
+    return {
+      note_id:note.id,
+      centre:note.centre,
+      date:note.date,
+      category:note.category,
+      observation:note.text,
+      linked_register_records:note.registerRecords.map(record=>({
+        record_id:record.id,
+        period:record.period,
+        source_reference:record.source
+      })),
+      evidence_boundary:guidance.supported,
+      next_verification_step:guidance.next
+    };
+  });
+  const evidence={
+    reporting_period:period,
+    register_summary:{
+      register_record_count:totals.rs.length,
+      sessions_planned:totals.planned,
+      sessions_held:totals.held,
+      delivery_rate_percent:Number(totals.delivery.toFixed(1)),
+      reach_entries_centre_reported_not_deduplicated:totals.reach,
+      mean_attendance_percent_simple_centre_mean:Number(totals.avg.toFixed(1))
+    },
+    register_records:totals.rs.map(record=>({
+      record_id:record.id,
+      centre:record.centre,
+      period:record.period,
+      sessions_planned:record.planned,
+      sessions_held:record.held,
+      reach_entries:record.reach,
+      attendance_percent:record.attendance,
+      source_reference:record.source
+    })),
+    field_notes:notes,
+    unmatched_note_ids:notes.filter(note=>note.linked_register_records.length===0).map(note=>note.note_id),
+    rule_based_review_flags:signals().filter(signal=>signal.level!=="clear").map(signal=>({
+      flag_id:signal.id,title:signal.title,description:signal.text,source_id:signal.source,review_action:signal.action
+    }))
+  };
+  const instructions=[
+    "IMPACTBRIEF - EVIDENCE-ONLY AI DRAFTING HANDOFF",
+    "This file was created locally by ImpactBrief. The app did not contact an AI service or upload this data.",
+    "Privacy gate: use only fictional or appropriately de-identified programme data in any external AI tool. Do not paste names, contact details, health details or identifiable participant stories.",
+    "",
+    "ROLE",
+    "Act as a cautious monitoring-and-evaluation report writing assistant. You are a drafting aid, not an auditor, verifier or evaluator.",
+    "",
+    "NON-NEGOTIABLE EVIDENCE RULES",
+    "1. Use only facts explicitly present in the JSON evidence below. Do not invent a number, source, event, participant outcome or explanation.",
+    "2. Attach one or more supplied source IDs to every factual statement: [REG-...] for register rows and [NOTE-...] for field notes.",
+    "3. Keep register facts separate from field-reported observations. A centre-name and period match provides context; it does not independently verify the note.",
+    "4. Keep unmatched notes visible as unresolved evidence gaps. Do not include their values in register totals or infer a match.",
+    "5. Describe reach only as centre-reported entries, not unique people. Describe attendance as a simple mean of centre percentages, not participant-weighted.",
+    "6. Do not claim reading gains, programme impact, attribution or causality. No paired baseline/follow-up outcome dataset is supplied.",
+    "7. For missing or conflicting evidence, write 'not established in the supplied data' and propose a verification question.",
+    "8. Label any interpretation as a question or hypothesis, never as a verified finding.",
+    "",
+    "OUTPUT",
+    "Draft a concise monthly programme update with: (a) confirmed register figures, (b) field observations with source IDs, (c) unmatched or incomplete evidence, (d) next verification steps, and (e) a short limitations note. Include a source ID beside every claim. End with a checklist for a human programme manager to verify before sharing.",
+    "",
+    "EVIDENCE JSON",
+    JSON.stringify(evidence,null,2)
+  ];
+  download("impactbrief-evidence-only-ai-draft-prompt.txt",instructions.join("\n"),"text/plain;charset=utf-8");
+  toast("Evidence-only prompt downloaded locally. No AI service was contacted.");
+}
+
 function exportWorkspace(){ download("impactbrief-backup.json", JSON.stringify({ version: 5, state }, null, 2), "application/json"); }
 function resetDemo(){
   if (!confirm("Reset this browser to the original fictional demo?")) return;
