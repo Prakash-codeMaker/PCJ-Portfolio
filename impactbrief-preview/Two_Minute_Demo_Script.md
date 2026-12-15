@@ -15,7 +15,7 @@
 "Create a follow-up from the unmatched Yerwada note. The action carries the original note ID so the team can trace why it exists, then assign an owner and due date."
 
 **1:30-1:50 - Review the monthly brief**  
-"Open Reports. The December summary shows 20 of 22 sessions, 69 centre-reported reach entries and 83% simple mean attendance. It links two of three notes to register rows and names the unmatched note. Reach is not unique people, attendance is not participant-weighted, and no learning gain is claimed."
+"Open Reports. The December summary shows 20 of 22 sessions, 69 centre-reported reach entries and 83% simple mean attendance. It links two of three notes to register rows and names the unmatched note. Optionally, I can prepare an evidence-only AI drafting prompt with source IDs and claim guardrails; it downloads locally and makes no AI call. Reach is not unique people, attendance is not participant-weighted, and no learning gain is claimed."
 
 **1:50-2:00 - Trust and limits**  
 "Grouping and prompts are rules-based, not a live AI model. The report needs human review. This is a fictional browser-local prototype, not a production NGO system."
