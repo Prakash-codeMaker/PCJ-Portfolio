@@ -18,32 +18,23 @@ function load(){
       const raw = localStorage.getItem(key);
       if (!raw) continue;
       const parsed = JSON.parse(raw);
-      const candidate = parsed && parsed.state ? parsed.state : parsed;
-      const checked = ImpactBriefCore.validateWorkspace(candidate);
+      const checked = ImpactBriefCore.validateWorkspace(parsed && parsed.state ? parsed.state : parsed);
       if (checked.ok) {
         if (key !== "impactbrief_v5") localStorage.setItem("impactbrief_v5", JSON.stringify(checked.workspace));
         return checked.workspace;
       }
     }
-  } catch (error) {
-    console.warn("Saved workspace could not be restored; starting with the fictional sample.", error);
-  }
+  } catch (error) { console.warn("Saved workspace could not be restored.", error); }
   return Object.assign(copy(seed), { version: 5, review: null });
 }
 function save(){
   const checked = ImpactBriefCore.validateWorkspace(state);
-  if (!checked.ok) {
-    toast("Changes were not saved: " + checked.errors[0]);
-    return false;
-  }
+  if (!checked.ok) { toast("Changes were not saved: " + checked.errors[0]); return false; }
   try {
     localStorage.setItem("impactbrief_v5", JSON.stringify(checked.workspace));
     state = checked.workspace;
     return true;
-  } catch (error) {
-    toast("Browser storage is unavailable or full. Export a backup before continuing.");
-    return false;
-  }
+  } catch (error) { toast("Browser storage is unavailable or full. Export a backup before continuing."); return false; }
 }
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function toast(s){$("toast").textContent=s;$("toast").classList.add("show");clearTimeout(window.tt);window.tt=setTimeout(()=>$("toast").classList.remove("show"),2400)}
@@ -76,13 +67,6 @@ function renderData(){let q=($("recordSearch").value||"").toLowerCase();$("recor
 function renderJournal(){$("noteCount").textContent=state.notes.length+" ENTRIES";$("journal").innerHTML=state.notes.map(n=>{let d=new Date(n.date+"T00:00:00");return '<div class="entry"><div class="date">'+d.toLocaleString("en",{month:"short"}).toUpperCase()+'<b>'+d.getDate()+'</b>'+d.getFullYear()+'</div><div class="entry-body"><b>'+esc(n.centre)+'</b><p>'+esc(n.text)+'</p><div class="entry-foot"><span class="chip">'+esc(n.category)+'</span><span class="mono">'+n.id+'</span><button class="btn" onclick="editNote(&#39;'+n.id+'&#39;)">Edit</button><button class="btn" onclick="removeNote(&#39;'+n.id+'&#39;)">Remove</button></div></div></div>'}).join("")||'<div class="empty">No field notes yet.</div>'}
 function report(){let t=total(),ss=signals();$("paper").innerHTML='<div class="paper-brand"><div><b>impactbrief / PROGRAMME INTELLIGENCE</b><br><small>AFTER-SCHOOL READING PROGRAMME</small></div><small style="text-align:right">DEMO REPORT · '+period.toUpperCase()+'<br>GENERATED LOCALLY</small></div><div class="eyebrow">PROGRAMME UPDATE / 001</div><h2>What the current records tell us.</h2><p class="paper-lede">A concise view of recorded delivery and reach, with operational context and gaps that need verification. All records in this preview are fictional.</p><div class="paper-stats"><div class="paper-stat"><b>'+t.reach+'</b><span>Centre-reported reach entries</span></div><div class="paper-stat"><b>'+t.held+' / '+t.planned+'</b><span>Sessions held / planned</span></div><div class="paper-stat"><b>'+Math.round(t.avg)+'%</b><span>Simple mean attendance</span></div></div><div class="paper-section"><h3>01 / Delivery and participation</h3><p>The register contains '+t.held+' completed sessions against '+t.planned+' planned sessions across '+t.rs.length+' centre records, a delivery rate of '+Math.round(t.delivery)+'%. It also contains '+t.reach+' centre-reported reach entries. These entries are not deduplicated and should not be described as unique participants.</p></div><div class="paper-section"><h3>02 / What needs follow-up</h3><ul>'+ss.filter(s=>s.level!=="clear").map(s=>'<li><b>'+esc(s.title)+':</b> '+esc(s.text)+' <span class="mono">['+esc(s.source)+']</span></li>').join("")+'</ul></div><div class="paper-section"><h3>03 / Outcome evidence and limitations</h3><p>No matched baseline and follow-up assessment dataset is included in this demonstration. No learning gain, causal effect or programme impact estimate is calculated. Attendance and reach are implementation measures, not proof of improved reading ability.</p></div><div class="paper-section"><h3>04 / Evidence register</h3>'+t.rs.map(r=>'<div class="evidence"><span>'+esc(r.centre)+' · '+r.id+'</span><b class="mono">'+esc(r.source)+'</b></div>').join("")+state.notes.map(n=>'<div class="evidence"><span>'+esc(n.centre)+' · '+n.id+'</span><b class="mono">FIELD NOTE</b></div>').join("")+'</div><div class="paper-section"><h3>05 / Recommended next step</h3><p>Reconcile missing assessments, confirm the delivery disruption has been addressed, and maintain source references as records change. The programme team should validate every claim before publication.</p></div><div class="footnote">IMPACTBRIEF · EVIDENCE BEFORE CLAIMS · FICTIONAL DEMONSTRATION DATA</div>';$("reviewStatus").textContent=reviewed?"LOCALLY REVIEWED":"NOT REVIEWED";$("reviewStatus").className="status "+(reviewed?"":"warn")}
 function renderActions(){let open=state.tasks.filter(t=>!t.done).length,done=state.tasks.length-open;$("actionMetrics").innerHTML=[["Open actions",open],["Completed",done],["Total tracked",state.tasks.length],["Signals to review",signals().filter(s=>s.level!=="clear").length]].map(x=>'<div class="metric"><div class="metric-top">'+x[0]+'</div><div class="metric-value">'+x[1]+'</div><div class="metric-note">Current workspace</div></div>').join("");let f=$("taskFilter").value;let list=state.tasks.filter(t=>f==="all"||(f==="open"&&!t.done)||(f==="done"&&t.done));$("taskRows").innerHTML=list.map(t=>'<div class="action-row '+(t.done?"done":"")+'"><input type="checkbox" '+(t.done?"checked":"")+' onchange="toggleTask(&#39;'+t.id+'&#39;)"><div><div class="action-title">'+esc(t.title)+'</div><div class="action-detail">'+esc(t.owner)+' · Due '+esc(t.due)+' · '+esc(t.source)+'</div></div><span class="status '+(t.done?"":"warn")+'">'+(t.done?"DONE":"OPEN")+'</span></div>').join("")||'<div class="empty">No actions in this view.</div>';$("suggestions").innerHTML=signals().filter(s=>s.level!=="clear").map(s=>'<div class="signal"><div class="signal-icon">'+ico("warn")+'</div><div class="signal-copy"><b>'+esc(s.action)+'</b><p>'+esc(s.owner)+' · '+esc(s.source)+'</p><button class="btn" onclick="fromSignal(&#39;'+s.id+'&#39;)">Add action</button></div></div>').join("")||'<div class="empty">No open suggestions.</div>'}
-function all(){overview();renderSignals();renderData();renderJournal();report();renderActions()}
-function invalidate(){
-  reviewed = false;
-  state.review = null;
-  $("reviewMsg").textContent = "Workspace changed. Review the refreshed brief again.";
-  save();
-}
 function nextId(prefix,arr){return prefix+"-"+String(Math.max(0,...arr.map(x=>parseInt(x.id.split("-").pop(),10)||0))+1).padStart(3,"0")}
 function modal(title,body){$("modalTitle").textContent=title;$("modalBody").innerHTML=body;$("modalBack").classList.add("open")}function closeModal(){$("modalBack").classList.remove("open")}
 function recordModal(r){modal(r?"Edit centre record":"Add centre record",'<div class="field"><label>Centre name</label><input class="form" id="mCentre" value="'+esc(r?.centre||"")+'"></div><div class="formgrid"><div class="field"><label>Period</label><input class="form" id="mPeriod" value="'+esc(r?.period||"Nov 2026")+'"></div><div class="field"><label>Source reference</label><input class="form" id="mSource" value="'+esc(r?.source||"MANUAL")+'"></div><div class="field"><label>Sessions planned</label><input class="form" id="mPlanned" type="number" min="0" value="'+(r?.planned??18)+'"></div><div class="field"><label>Sessions held</label><input class="form" id="mHeld" type="number" min="0" value="'+(r?.held??16)+'"></div><div class="field"><label>Reach entries</label><input class="form" id="mReach" type="number" min="0" value="'+(r?.reach??50)+'"></div><div class="field"><label>Attendance %</label><input class="form" id="mAttend" type="number" min="0" max="100" value="'+(r?.attendance??75)+'"></div></div><div class="actions"><button class="btn" onclick="closeModal()">Cancel</button><button class="btn primary" onclick="saveRecord(&#39;'+(r?.id||"")+'&#39;)">Save record</button></div>')}
@@ -98,11 +82,7 @@ function parseCSV(text){ return ImpactBriefCore.parseCSV(text); }
 function readCSV(file){
   const MAX_FILE_BYTES = 2 * 1024 * 1024;
   if (!file) return;
-  if (file.size > MAX_FILE_BYTES) {
-    toast("CSV is larger than 2 MB. Split it into smaller files and import them separately.");
-    return;
-  }
-
+  if (file.size > MAX_FILE_BYTES) { toast("CSV is larger than 2 MB. Split it into smaller files and import them separately."); return; }
   const reader = new FileReader();
   reader.onerror = () => toast("The CSV file could not be read.");
   reader.onload = () => {
@@ -112,7 +92,6 @@ function readCSV(file){
       const headers = rows[0].map(value => String(value).trim().toLowerCase().replace(/[\s-]+/g, "_"));
       if (headers.some(header => !header)) throw new Error("The header row contains an empty column name.");
       if (new Set(headers).size !== headers.length) throw new Error("The header row contains duplicate column names.");
-
       const aliases = {
         centre: ["centre", "center", "site"], period: ["period", "month"],
         planned: ["sessions_planned", "planned"], held: ["sessions_held", "held", "sessions"],
@@ -125,62 +104,41 @@ function readCSV(file){
         if (matches.length > 1) throw new Error("Multiple columns map to the same field: " + field + ".");
         indices[field] = matches.length ? matches[0] : -1;
       }
-      const required = ["centre", "planned", "held", "reach", "attendance"];
-      const missing = required.filter(field => indices[field] < 0);
+      const missing = ["centre", "planned", "held", "reach", "attendance"].filter(field => indices[field] < 0);
       if (missing.length) throw new Error("Missing required columns: " + missing.join(", ") + ".");
-
-      const issues = [];
-      const accepted = [];
-      const knownPairs = new Set(state.records.map(record =>
-        String(record.centre).trim().toLocaleLowerCase() + "|" + String(record.period).trim().toLocaleLowerCase()
-      ));
+      const issues = [], accepted = [];
+      const knownPairs = new Set(state.records.map(record => String(record.centre).trim().toLowerCase() + "|" + String(record.period).trim().toLowerCase()));
       rows.slice(1).forEach((row, offset) => {
         const line = offset + 2;
-        if (row.length !== headers.length) {
-          issues.push("Row " + line + ": expected " + headers.length + " columns, found " + row.length + ".");
-          return;
-        }
+        if (row.length !== headers.length) { issues.push("Row " + line + ": expected " + headers.length + " columns, found " + row.length + "."); return; }
         const read = field => indices[field] < 0 ? "" : String(row[indices[field]] == null ? "" : row[indices[field]]).trim();
         const checked = ImpactBriefCore.validateRecord({
-          centre: read("centre"), period: read("period") || "Nov 2026",
-          planned: read("planned"), held: read("held"), reach: read("reach"),
-          attendance: read("attendance"), source: read("source") || "CSV-ROW-" + line
+          centre: read("centre"), period: read("period") || "Nov 2026", planned: read("planned"),
+          held: read("held"), reach: read("reach"), attendance: read("attendance"),
+          source: read("source") || "CSV-ROW-" + line
         });
-        if (!checked.ok) {
-          issues.push("Row " + line + ": " + checked.errors.join(" "));
-          return;
-        }
-        const key = checked.record.centre.toLocaleLowerCase() + "|" + checked.record.period.toLocaleLowerCase();
-        if (knownPairs.has(key)) {
-          issues.push("Row " + line + ": duplicate centre and reporting period; skipped to avoid double counting.");
-          return;
-        }
+        if (!checked.ok) { issues.push("Row " + line + ": " + checked.errors.join(" ")); return; }
+        const key = checked.record.centre.toLowerCase() + "|" + checked.record.period.toLowerCase();
+        if (knownPairs.has(key)) { issues.push("Row " + line + ": duplicate centre and reporting period; skipped to avoid double counting."); return; }
         knownPairs.add(key);
         accepted.push(checked.record);
       });
-
       pending = accepted;
       $("preview").style.display = "block";
       const issueList = issues.length
         ? '<details style="margin-top:9px"><summary>' + issues.length + ' row(s) need correction or were skipped</summary><ul style="font-size:9px;line-height:1.7;color:#8b5c42;padding-left:18px">' +
-          issues.slice(0, 20).map(issue => "<li>" + esc(issue) + "</li>").join("") +
+          issues.slice(0,20).map(issue => "<li>" + esc(issue) + "</li>").join("") +
           "</ul>" + (issues.length > 20 ? '<p class="panel-sub">Showing the first 20 issues. Correct the source file and re-import to see the remaining rows.</p>' : "") + "</details>"
         : '<p class="panel-sub">Every data row passed the current checks; no duplicate centre-period pairs were found.</p>';
       $("preview").innerHTML =
         '<div class="signal"><div class="signal-icon ' + (accepted.length ? "green" : "") + '">✓</div><div class="signal-copy"><b>' +
-        accepted.length + " row(s) ready to import</b><p>" + issues.length + " row(s) excluded. No data is added until you confirm.</p></div></div>" +
-        issueList +
-        '<div class="table-wrap" style="margin-top:9px"><table><thead><tr><th>Centre</th><th>Period</th><th>Plan</th><th>Held</th><th>Reach</th><th>Attendance</th><th>Source</th></tr></thead><tbody>' +
-        accepted.map(record => "<tr><td>" + esc(record.centre) + "</td><td>" + esc(record.period) + "</td><td>" +
-          record.planned + "</td><td>" + record.held + "</td><td>" + record.reach + "</td><td>" +
-          record.attendance + "%</td><td>" + esc(record.source) + "</td></tr>").join("") +
+        accepted.length + " row(s) ready to import</b><p>" + issues.length + " row(s) excluded. Nothing is added until confirmation.</p></div></div>" +
+        issueList + '<div class="table-wrap" style="margin-top:9px"><table><thead><tr><th>Centre</th><th>Period</th><th>Plan</th><th>Held</th><th>Reach</th><th>Attendance</th><th>Source</th></tr></thead><tbody>' +
+        accepted.map(record => "<tr><td>" + esc(record.centre) + "</td><td>" + esc(record.period) + "</td><td>" + record.planned +
+          "</td><td>" + record.held + "</td><td>" + record.reach + "</td><td>" + record.attendance + "%</td><td>" + esc(record.source) + "</td></tr>").join("") +
         '</tbody></table></div><div class="actions" style="margin-top:10px"><button class="btn" onclick="cancelImport()">Cancel</button><button class="btn primary" onclick="confirmImport()" ' +
         (accepted.length ? "" : "disabled") + '>Import ' + accepted.length + ' valid row(s)</button></div>';
-    } catch (error) {
-      pending = [];
-      $("preview").style.display = "none";
-      toast("CSV error: " + error.message);
-    }
+    } catch (error) { pending = []; $("preview").style.display = "none"; toast("CSV error: " + error.message); }
   };
   reader.readAsText(file);
 }
@@ -194,29 +152,20 @@ function resetDemo(){
   if (!confirm("Reset this browser to the original fictional demo?")) return;
   state = Object.assign(copy(seed), { version: 5, review: null });
   reviewed = false;
-  save();
-  all();
-  toast("Fictional demo restored.");
+  save(); all(); toast("Fictional demo restored.");
 }
 function signOff(){
-  const reviewer = $("reviewer").value.trim();
-  const date = $("reviewDate").value;
+  const reviewer = $("reviewer").value.trim(), date = $("reviewDate").value;
   if (!reviewer || reviewer.length > 120 || !ImpactBriefCore.isValidDate(date) || !$("reviewCheck").checked) {
-    toast("Enter a reviewer, a valid date and confirm the review checklist.");
-    return;
+    toast("Enter a reviewer, a valid date and confirm the review checklist."); return;
   }
   state.review = { reviewer, date };
   reviewed = true;
-  if (!save()) {
-    state.review = null;
-    reviewed = false;
-    return;
-  }
+  if (!save()) { state.review = null; reviewed = false; return; }
   $("reviewStatus").textContent = "LOCALLY REVIEWED";
   $("reviewStatus").className = "status";
   $("reviewMsg").textContent = "Local self-attestation by " + reviewer + " on " + date + ". Not independent verification.";
-  report();
-  toast("Local review recorded in this browser.");
+  report(); toast("Local review recorded in this browser.");
 }
 function openCmd(){$("commandBack").classList.add("open");$("commandInput").value="";cmdRender();$("commandInput").focus()}function closeCmd(){$("commandBack").classList.remove("open")}
 const pages=[["Overview","overview"],["Intelligence","signals"],["Data room","data"],["Field journal","journal"],["Reports","reports"],["Actions","actions"],["How it works","workflow"],["Trust & methodology","method"]];
@@ -228,18 +177,14 @@ $("restore").onchange=e=>{let f=e.target.files[0];if(!f)return;let rd=new FileRe
 function restoreBackup(file){
   const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
   if (!file) return;
-  if (file.size > MAX_BACKUP_BYTES) {
-    toast("Backup is larger than 5 MB and was not restored.");
-    return;
-  }
+  if (file.size > MAX_BACKUP_BYTES) { toast("Backup is larger than 5 MB and was not restored."); return; }
   const reader = new FileReader();
   reader.onerror = () => toast("Backup file could not be read.");
   reader.onload = () => {
     try {
       const parsed = JSON.parse(String(reader.result || ""));
-      const candidate = parsed && parsed.state ? parsed.state : parsed;
-      const checked = ImpactBriefCore.validateWorkspace(candidate);
-      if (!checked.ok) throw new Error(checked.errors.slice(0, 3).join(" "));
+      const checked = ImpactBriefCore.validateWorkspace(parsed && parsed.state ? parsed.state : parsed);
+      if (!checked.ok) throw new Error(checked.errors.slice(0,3).join(" "));
       state = checked.workspace;
       reviewed = Boolean(state.review);
       if (!save()) return;
@@ -248,11 +193,8 @@ function restoreBackup(file){
         ? "Local self-attestation by " + state.review.reviewer + " on " + state.review.date + ". Not independent verification."
         : "";
       toast("Validated backup restored.");
-    } catch (error) {
-      toast("Backup rejected: " + error.message);
-    } finally {
-      $("restore").value = "";
-    }
+    } catch (error) { toast("Backup rejected: " + error.message); }
+    finally { $("restore").value = ""; }
   };
   reader.readAsText(file);
 }
@@ -266,3 +208,11 @@ $("reviewDate").value = [today.getFullYear(), String(today.getMonth()+1).padStar
 
 all();toast("Workspace restored.")}catch(err){toast("Restore failed: "+err.message)}e.target.value=""};rd.readAsText(f)};
 $("drop").ondragover=e=>{e.preventDefault();$("drop").classList.add("drag")};$("drop").ondragleave=()=> $("drop").classList.remove("drag");$("drop").ondrop=e=>{e.preventDefault();$("drop").classList.remove("drag");let f=e.dataTransfer.files[0];if(f&&f.name.toLowerCase().endsWith(".csv"))readCSV(f);else toast("Please drop a CSV file.")};
+function invalidate(){
+  reviewed = false;
+  state.review = null;
+  $("reviewMsg").textContent = "Workspace changed. Review the refreshed brief again.";
+  save();
+}
+function all(){overview();renderSignals();renderData();renderJournal();report();renderActions()}
+
