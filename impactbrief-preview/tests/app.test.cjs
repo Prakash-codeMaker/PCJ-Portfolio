@@ -105,7 +105,7 @@ function bootApplication() {
   vm.createContext(sandbox);
   vm.runInContext(coreSource, sandbox, { filename: "core.js" });
   vm.runInContext(appSource, sandbox, { filename: "app.js" });
-  return { sandbox, element, pages, storage };
+  return { sandbox, element, pages, navButtons, storage };
 }
 
 test("HTML references the separated stylesheet and scripts in dependency order", () => {
