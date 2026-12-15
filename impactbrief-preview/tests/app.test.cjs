@@ -165,6 +165,8 @@ test("field evidence themes appear in review and report with source-linked actio
   const report = element("paper").innerHTML;
   assert.match(report, /Themes in field notes/);
   assert.match(report, /NOTE-002/);
+  assert.match(report, /register match/);
+  assert.match(report, /register-linked/);
   assert.match(report, /Outcome evidence and limitations/);
 
   sandbox.createActionFromNote("NOTE-001");
