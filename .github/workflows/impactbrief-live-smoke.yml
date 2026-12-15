@@ -1,3 +1,4 @@
+# Re-run live synthetic Groq inference smoke test after the Render HTTPS proxy fix.
 name: ImpactBrief live Groq smoke test
 
 on:
