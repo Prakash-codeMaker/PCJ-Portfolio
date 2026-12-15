@@ -30,12 +30,12 @@ The interface is designed around a familiar monthly check-in: review centre figu
 ## Spreadsheet import
 
 - Supports `.csv`, `.xlsx`, `.xls`, `.xlsm` and `.xlsb` files, up to 5 MB each.
-- Excel workbooks are parsed in the browser with the pinned SheetJS Community Edition 0.20.3 browser script. The workbook is not uploaded to an application server. The SheetJS script is loaded from the official CDN, so an internet connection is needed for Excel import; CSV import remains available if that library cannot load.
+- Excel workbooks are parsed in the browser with the pinned SheetJS Community Edition 0.20.3 browser script (Apache-2.0). The workbook is not uploaded to an application server. The SheetJS script is loaded from the official CDN, so an internet connection is needed for Excel import; CSV import remains available if that library cannot load.
 - For a workbook, choose one worksheet at a time, choose the header row, inspect suggested column mappings and correct them before preview. To import another worksheet, select the workbook again and choose that sheet.
 - Required mapped fields are centre, planned sessions, held sessions, reach entries and attendance. Period can be mapped or supplied with a default; a source reference can be mapped or generated from the filename, worksheet and row.
 - Common month formats are normalised (for example, `November 2026` and `2026-11-01` become `Nov 2026`). Percentage values such as `85%` and decimal ratios such as `0.85` are interpreted as 85%.
 - Formula cells use the workbook's saved/cached values. Recalculate formulas in Excel before import if the source workbook has changed. The prototype does not execute macros or recalculate formulas.
-- The preview shows accepted rows, invalid rows, duplicate centre-period rows and blank rows. Nothing is saved until the user confirms the import.
+- The preview shows accepted rows, invalid rows, duplicate centre-period rows and blank rows. Nothing is saved until the user confirms the import. The Centre records page also provides a fictional two-tab Excel sample workbook for demonstrating the flow.
 
 ## Evidence and calculation rules
 
