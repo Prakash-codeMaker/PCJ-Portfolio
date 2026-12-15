@@ -191,7 +191,13 @@
   function deriveSignals(records, notes, period) {
     const selectedRecords = (Array.isArray(records) ? records : [])
       .filter(record => period === "All periods" || record.period === period);
-    const selectedNotes = Array.isArray(notes) ? notes : [];
+    const selectedPeriod = normalizeReportingPeriod(period);
+    const selectedNotes = (Array.isArray(notes) ? notes : []).filter(note => {
+      if (selectedPeriod === "All periods") return true;
+      if (!isValidDate(String(note.date || ""))) return false;
+      const date = new Date(note.date + "T00:00:00Z");
+      return MONTH_ABBREVIATIONS[date.getUTCMonth()] + " " + date.getUTCFullYear() === selectedPeriod;
+    });
     const signals = [];
 
     const missingOutcome = selectedNotes.find(note => /missing|incomplete|not recorded/i.test(note.text));
