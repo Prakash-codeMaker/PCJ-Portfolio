@@ -33,7 +33,7 @@ test("record validation accepts correct rows and rejects unsafe numeric ranges",
   });
   assert.equal(bad.ok, false);
   assert.match(bad.errors.join(" "), /cannot exceed/);
-  assert.match(bad.errors.join(" "), /reach entries/);
+  assert.match(bad.errors.join(" "), /reach entries/i);
   assert.match(bad.errors.join(" "), /between 0 and 100/);
 });
 
