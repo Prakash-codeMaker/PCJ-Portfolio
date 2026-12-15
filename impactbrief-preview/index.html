@@ -39,9 +39,9 @@
     <div>
       <div class="eyebrow">LIVE EVIDENCE SCRUTINY</div>
       <div class="panel-title">Ask the AI reviewer to challenge this report.</div>
-      <div class="panel-sub">Claude Haiku 5.5 · Vercel AI Gateway · one explicit request for the selected period</div>
+      <div class="panel-sub">GPT-OSS 20B · Groq API · one explicit request for the selected period</div>
     </div>
-    <span class="status ai-live-badge">LIVE MODEL</span>
+    <span class="status ai-live-badge">GROQ API</span>
   </div>
   <p class="ai-review-intro">The application recalculates official metrics and checks source IDs. The model looks for possible contradictions, missing evidence, risky interpretations and practical verification steps. It cannot edit your records or approve the report.</p>
   <label class="ai-consent-line"><input type="checkbox" id="aiPrivacyCheck"> <span>I confirm this selection contains only fictional or properly de-identified programme data, with no names, contact details, participant case notes or health information.</span></label>
@@ -49,7 +49,7 @@
     <button class="btn primary" id="aiReviewButton" onclick="runAIReview()">✦ Run live evidence review</button>
     <button class="btn" id="aiReviewExport" onclick="downloadAIReview()" disabled>↓ Export AI review</button>
   </div>
-  <div class="ai-security-note">Privacy by design: the request is sent only when you click the button. A server-side pattern scan blocks some email, mobile and identity-number formats; it cannot detect every personal detail. The model request requires providers that do not train on prompts. Treat all AI output as a draft and verify every point against the original source.</div>
+  <div class="ai-security-note">Privacy by design: the request is sent only when you click the button. A server-side pattern scan blocks some email, mobile and identity-number formats; it cannot detect every personal detail. Groq states inference inputs and outputs are not retained by default, but reliability or abuse troubleshooting may retain them for up to 30 days. Groq offers a separate Zero Data Retention setting. Use fictional or de-identified data only, and verify every point against the original source.</div>
   <div id="aiReviewStatus" class="ai-review-status" role="status" aria-live="polite">Ready when you are. Choose a reporting period, check the data-use confirmation and run the review.</div>
   <div id="aiReviewResults" class="ai-review-results" aria-live="polite"></div>
 </div>

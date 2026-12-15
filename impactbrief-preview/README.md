@@ -14,7 +14,7 @@ npm install
 npx vercel dev
 ```
 
-The live endpoint uses Vercel AI Gateway. On a deployed Vercel Function, the AI SDK can authenticate using Vercel's deployment identity. Local live-model use requires an authenticated Vercel development environment and AI Gateway access. Do not place an AI Gateway key in browser JavaScript or commit credentials to Git.
+The live endpoint calls Groq's OpenAI-compatible chat completions API from the Vercel Function. Add a Groq API key as the server-only `GROQ_API_KEY` Production environment variable in Vercel. For a no-card prototype, create a key on the Groq Free Plan at https://console.groq.com/keys. Never put the key in browser JavaScript or commit it to Git.
 
 The project is deployed at https://impactbrief-round2.vercel.app/. The CI workflow runs the app and evidence-audit tests, installs the pinned server dependencies and checks the browser/server JavaScript syntax.
 
@@ -43,17 +43,17 @@ All names and figures in the walkthrough are fictional. The two December registe
 
 ## Live AI architecture
 
-- **Model:** Anthropic Claude Haiku 5.5 through Vercel AI Gateway.
+- **Model:** OpenAI GPT-OSS 20B served by Groq (`openai/gpt-oss-20b`).
 - **Trigger:** the model is called only after a user actively presses the report review button and confirms that the selected evidence is fictional or properly de-identified. It is not an automatic background process or an open-ended chatbot.
-- **Server-side execution:** the browser sends the selected reporting period, selected register rows and field notes to `/api/ai-review`. The model is called from a Vercel Function; no provider key is shipped to the browser.
+- **Server-side execution:** the browser sends the selected reporting period, selected register rows and field notes to `/api/ai-review`. The Vercel Function calls `https://api.groq.com/openai/v1/chat/completions`; `GROQ_API_KEY` remains server-side and is never shipped to the browser.
 - **Independent arithmetic:** the server validates each row and recomputes sessions planned/held, delivery rate, reach entries and simple-mean attendance. The model is explicitly instructed not to calculate or restate totals. The application displays its own deterministic metrics separately.
-- **Structured response:** the model returns a bounded JSON object with a draft summary, source-cited claims, potential findings, suggested actions, open questions and limitations.
+- **Structured response:** Groq's strict JSON-schema mode constrains a bounded JSON object with a draft summary, source-cited claims, potential findings, suggested actions, open questions and limitations. Zod validates the returned object again before it is reconciled with source IDs.
 - **Citation reconciliation:** the server checks every source ID against the selected register/note IDs, requires a citation for every displayed claim/finding/action, rejects an item with unknown or wrong-type IDs and reports records/notes that the model did not cite. This checks that an ID exists; it does not prove the source semantically supports the sentence.
 - **Prompt protection:** model instructions treat field-note content as untrusted data and ignore any commands embedded in it. A fixed structured output shape and low sampling temperature reduce variability, but do not guarantee correctness.
-- **No-training route:** the Gateway request sets `disallowPromptTraining: true`, so the gateway should select providers that do not train on prompts. This is not a blanket zero-data-retention promise. Do not send real sensitive or identifiable participant data.
+- **Data handling:** Groq states inference inputs and outputs are not retained by default, but reliability or abuse troubleshooting may retain them for up to 30 days. Groq offers a separate Zero Data Retention setting. Review the current Groq Data Controls and terms; do not send real sensitive or identifiable participant data.
 - **Data minimisation:** only the selected period is sent, with bounded limits of 150 register rows and 60 notes per review. Workbooks are still parsed locally; they are not uploaded as files.
 - **Error handling:** the endpoint checks origin, limits the request body, applies a best-effort per-instance request limit, screens for likely email/mobile/12-digit identity patterns, has a timeout, and returns a safe error without changing workspace records.
-- **Cost guardrail:** the Vercel AI Gateway project has a $1 monthly spend budget with alerts at 50%, 75% and 100%. The budget limits this prototype's inference usage; it is not a promise that the model is free.
+- **Free-plan limits:** Groq currently lists GPT-OSS 20B Free Plan limits of 30 requests/minute, 1,000 requests/day, 8,000 tokens/minute and 200,000 tokens/day. Limits can change and may vary by account. The app also applies a best-effort 4-request/minute per-instance limit; neither limit is an uptime guarantee.
 - **No auto-approval:** AI suggestions are drafts. The human reviewer must inspect the original register and note before sharing. The app's local review sign-off is not an independent audit.
 
 ## Evidence and calculation rules

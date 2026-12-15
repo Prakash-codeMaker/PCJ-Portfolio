@@ -1,5 +1,3 @@
-import { generateText, Output } from "ai";
-import { gateway } from "@ai-sdk/gateway";
 import { z } from "zod";
 import {
   findSensitivePatterns,
@@ -7,7 +5,9 @@ import {
   reconcileAIReview
 } from "../evidence-utils.mjs";
 
-const MODEL_ID = "anthropic/claude-haiku-5.5";
+const MODEL_ID = "openai/gpt-oss-20b";
+const PROVIDER_NAME = "Groq";
+const GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions";
 const MAX_BODY_BYTES = 110_000;
 const RATE_LIMIT = 4;
 const RATE_WINDOW_MS = 60_000;
@@ -42,6 +42,71 @@ const reviewSchema = z.object({
   limitations: z.array(z.string().min(1).max(280)).max(8)
 });
 
+// Groq's strict JSON-schema mode requires every property to be required and
+// additionalProperties=false for every object. Zod validates lengths and enums
+// again after parsing; this schema constrains the model's output shape.
+const reviewJsonSchema = {
+  type: "object",
+  properties: {
+    draftSummary: {
+      type: "object",
+      properties: {
+        text: { type: "string" },
+        sourceIds: { type: "array", items: { type: "string" } }
+      },
+      required: ["text", "sourceIds"],
+      additionalProperties: false
+    },
+    claims: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          text: { type: "string" },
+          kind: { type: "string", enum: ["register_fact", "field_observation", "interpretation", "evidence_gap"] },
+          sourceIds: { type: "array", items: { type: "string" } }
+        },
+        required: ["text", "kind", "sourceIds"],
+        additionalProperties: false
+      }
+    },
+    findings: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          severity: { type: "string", enum: ["critical", "high", "medium", "low"] },
+          category: { type: "string", enum: ["possible_contradiction", "missing_outcome_evidence", "data_quality", "definition_or_denominator", "inclusion_or_safeguarding", "unsupported_claim", "other"] },
+          title: { type: "string" },
+          detail: { type: "string" },
+          sourceIds: { type: "array", items: { type: "string" } },
+          verificationQuestion: { type: "string" }
+        },
+        required: ["severity", "category", "title", "detail", "sourceIds", "verificationQuestion"],
+        additionalProperties: false
+      }
+    },
+    actions: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          title: { type: "string" },
+          ownerRole: { type: "string" },
+          sourceIds: { type: "array", items: { type: "string" } },
+          why: { type: "string" }
+        },
+        required: ["title", "ownerRole", "sourceIds", "why"],
+        additionalProperties: false
+      }
+    },
+    openQuestions: { type: "array", items: { type: "string" } },
+    limitations: { type: "array", items: { type: "string" } }
+  },
+  required: ["draftSummary", "claims", "findings", "actions", "openQuestions", "limitations"],
+  additionalProperties: false
+};
+
 const SYSTEM_PROMPT = `You are ImpactBrief's evidence-scrutiny assistant for NGO programme managers.
 Your job is to help a human reviewer reduce reporting mistakes by comparing register facts with field observations and identifying what must be checked before a monthly update is shared.
 
@@ -59,8 +124,7 @@ NON-NEGOTIABLE RULES:
 - Do not infer prevalence from a small set of notes. Do not judge staff or centre performance from one signal.
 - Avoid repeating personal details. Do not expose sensitive participant information.
 - Keep the output concise and actionable. Prioritise errors that could materially change a report over generic advice.
-
-Return only the requested structured object. `;
+Return only the requested JSON object.`;
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -105,6 +169,16 @@ function withinRateLimit(request) {
   return true;
 }
 
+function providerErrorMessage(status) {
+  if (status === 401 || status === 403) {
+    return "Groq rejected the API credential or model access. Check the GROQ_API_KEY environment variable and Groq account access.";
+  }
+  if (status === 429) {
+    return "The Groq Free Plan rate limit has been reached. Wait for the limit to reset before trying again.";
+  }
+  return "Groq is temporarily unavailable. Your source data has not been changed; please retry later.";
+}
+
 export async function POST(request) {
   if (!isSameOrigin(request)) return json({ error: "Cross-origin AI requests are not allowed." }, 403);
   if (!withinRateLimit(request)) return json({ error: "AI review limit reached. Wait one minute before trying again." }, 429);
@@ -141,63 +215,108 @@ export async function POST(request) {
     }, 422);
   }
 
+  if (!process.env.GROQ_API_KEY) {
+    return json({
+      error: "Live AI is not configured yet. Add GROQ_API_KEY to the ImpactBrief Vercel project's Production environment variables. Create a key using Groq's Free Plan; never paste it into the app or commit it to GitHub."
+    }, 503);
+  }
+
   const modelEvidence = {
     reportingPeriod: snapshot.period,
     metricsComputedByApplication: snapshot.metrics,
     registerRows: snapshot.records,
     fieldNotesAndExactCentrePeriodLinks: snapshot.notes
   };
+  const prompt = [
+    "Review the evidence JSON below for possible reporting errors and questions that a programme manager should verify.",
+    "Return a source-cited draft summary, a small number of source-cited claims, material scrutiny findings, and practical follow-up actions.",
+    "Do not repeat numeric metrics in the narrative. The application displays the computed figures separately.",
+    "If there are no material findings, return an empty findings array; do not claim the programme is error-free.",
+    "Evidence JSON:",
+    JSON.stringify(modelEvidence)
+  ].join("\n\n");
 
   try {
-    const result = await generateText({
-      model: gateway(MODEL_ID),
-      system: SYSTEM_PROMPT,
-      prompt: [
-        "Review the evidence JSON below for possible reporting errors and questions that a programme manager should verify.",
-        "Return a source-cited draft summary, a small number of source-cited claims, material scrutiny findings, and practical follow-up actions.",
-        "Do not repeat the numeric metrics in the narrative. The application will display the computed figures separately.",
-        "If there are no material findings, return an empty findings array; do not claim the programme is error-free.",
-        "Evidence JSON:",
-        JSON.stringify(modelEvidence)
-      ].join("\n\n"),
-      output: Output.object({
-        name: "impactbrief_evidence_review",
-        description: "A concise evidence-cited reporting review with explicit scrutiny findings and verification questions.",
-        schema: reviewSchema
+    const response = await fetch(GROQ_CHAT_URL, {
+      method: "POST",
+      headers: {
+        Authorization: "Bearer " + process.env.GROQ_API_KEY,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        model: MODEL_ID,
+        messages: [
+          { role: "system", content: SYSTEM_PROMPT },
+          { role: "user", content: prompt }
+        ],
+        response_format: {
+          type: "json_schema",
+          json_schema: {
+            name: "impactbrief_evidence_review",
+            strict: true,
+            schema: reviewJsonSchema
+          }
+        },
+        reasoning_effort: "low",
+        max_completion_tokens: 1900
       }),
-      temperature: 0.1,
-      maxOutputTokens: 1900,
-      abortSignal: AbortSignal.timeout(8_000),
-      providerOptions: {
-        gateway: {
-          disallowPromptTraining: true
-        }
-      }
+      signal: AbortSignal.timeout(8_000)
     });
 
-    if (!result.output) return json({ error: "The model did not return a complete structured review. Please retry." }, 502);
-    const reconciled = reconcileAIReview(result.output, snapshot);
+    if (!response.ok) {
+      console.error("ImpactBrief Groq request failed: HTTP", response.status);
+      return json({ error: providerErrorMessage(response.status) }, response.status === 429 ? 429 : 503);
+    }
+
+    const payload = await response.json();
+    const choice = payload?.choices?.[0];
+    const content = choice?.message?.content;
+    if (choice?.finish_reason === "length") {
+      return json({ error: "The model response was cut off. Reduce the selected evidence and retry." }, 502);
+    }
+    if (typeof content !== "string" || !content.trim()) {
+      return json({ error: "The model did not return a complete structured review. Please retry." }, 502);
+    }
+
+    let candidate;
+    try {
+      candidate = JSON.parse(content);
+    } catch {
+      return json({ error: "The model response was not valid JSON. No report was changed; please retry." }, 502);
+    }
+    const parsed = reviewSchema.safeParse(candidate);
+    if (!parsed.success) {
+      console.error("ImpactBrief Groq response failed schema validation.");
+      return json({ error: "The model response did not match the required review structure. No report was changed; please retry." }, 502);
+    }
+
+    const reconciled = reconcileAIReview(parsed.data, snapshot);
     return json({
       model: MODEL_ID,
-      provider: "Vercel AI Gateway",
+      provider: PROVIDER_NAME,
       generatedAt: new Date().toISOString(),
       metrics: snapshot.metrics,
       sourceAudit: reconciled.audit,
       review: reconciled.review,
-      methodNote: "AI-generated analysis is a drafting aid. Citation IDs are checked by the application, but source meaning and every statement still require human verification. No prompt-training providers were requested."
+      methodNote: "AI-generated analysis is a drafting aid. Citation IDs are checked by the application, but source meaning and every statement still require human verification. Groq states inference inputs and outputs are not retained by default; reliability or abuse troubleshooting may retain data for up to 30 days. Groq offers a separate Zero Data Retention control. Do not send personal or sensitive participant information."
     });
   } catch (error) {
     const name = String(error?.name || "");
     if (name.includes("Abort") || String(error?.message || "").includes("timed out")) {
       return json({ error: "The model took too long to respond. No report was changed; retry the review or reduce the selected evidence." }, 504);
     }
-    console.error("ImpactBrief AI review failed:", name || "UnknownError");
-    return json({ error: "Live AI review is temporarily unavailable. Check Vercel AI Gateway model access and credits, then try again. Your source data has not been changed." }, 503);
+    console.error("ImpactBrief Groq request failed:", name || "UnknownError");
+    return json({ error: "Groq is temporarily unavailable. Your source data has not been changed; please retry later." }, 503);
   }
 }
 
 export function GET() {
-  return json({ status: "available", feature: "ImpactBrief evidence review", model: MODEL_ID }, 200);
+  return json({
+    status: process.env.GROQ_API_KEY ? "available" : "needs_configuration",
+    feature: "ImpactBrief evidence review",
+    provider: PROVIDER_NAME,
+    model: MODEL_ID
+  }, 200);
 }
 
 export default {

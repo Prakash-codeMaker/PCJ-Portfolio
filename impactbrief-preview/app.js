@@ -157,7 +157,7 @@ function renderAIReviewPanel(){
   if(exportButton)exportButton.disabled=!aiReviewState||aiReviewBusy;
   if(!aiReviewState){results.innerHTML="";return;}
   const data=aiReviewState,review=data.review||{},audit=data.sourceAudit||{},metrics=data.metrics||{};
-  const modelLabel=data.model==="anthropic/claude-haiku-5.5"?"Claude Haiku 5.5":(data.model||"Live model");
+  const modelLabel=data.model==="openai/gpt-oss-20b"?"GPT-OSS 20B · Groq":(data.model||"Live model");
   const metricCards=[
     ["Register rows",metrics.registerRows??0],
     ["Sessions held / planned",(metrics.sessionsHeld??0)+" / "+(metrics.sessionsPlanned??0)],
