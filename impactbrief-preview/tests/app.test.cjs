@@ -85,6 +85,10 @@ function bootApplication() {
       this.result = file.content;
       if (this.onload) this.onload();
     }
+    readAsArrayBuffer(file) {
+      this.result = file.buffer || new ArrayBuffer(0);
+      if (this.onload) this.onload();
+    }
   }
 
   const sandbox = {
@@ -230,6 +234,50 @@ test("spreadsheet column mapping can be corrected before preview and import", ()
   assert.equal(saved.records.find(record => record.centre === "Aundh Learning Hub").period, "Dec 2026");
   assert.equal(saved.records.find(record => record.centre === "Aundh Learning Hub").attendance, 86);
   assert.equal(saved.records.find(record => record.centre === "Baner Reading Circle").attendance, 80);
+});
+
+test("Excel workbook import exposes multiple sheets and reads the selected worksheet", () => {
+  const { sandbox, element, storage } = bootApplication();
+  const readmeRows = [["Instructions"], ["Do not import this sheet"]];
+  const registerRows = [
+    ["Centre", "Period", "Planned sessions", "Sessions held", "Reach", "Attendance"],
+    ["Pashan Reading Group", "Nov 2026", 10, 9, 28, "82%"]
+  ];
+  const workbook = {
+    SheetNames: ["Read me", "Programme data"],
+    Sheets: { "Read me": {}, "Programme data": {} }
+  };
+  sandbox.XLSX = {
+    read(buffer, options) {
+      assert.ok(buffer instanceof ArrayBuffer);
+      assert.equal(options.type, "array");
+      return workbook;
+    },
+    utils: {
+      sheet_to_json(sheet, options) {
+        assert.equal(options.header, 1);
+        return sheet === workbook.Sheets["Read me"] ? readmeRows : registerRows;
+      }
+    }
+  };
+
+  sandbox.handleImportFile({
+    name: "programme-register.xlsx",
+    size: 500,
+    buffer: new ArrayBuffer(8)
+  });
+  assert.match(element("importSetup").innerHTML, /Read me/);
+  assert.match(element("importSetup").innerHTML, /Programme data/);
+
+  sandbox.onImportSheetChange("Programme data");
+  assert.match(element("importSetup").innerHTML, /Column 1 — Centre/);
+  element("importDefaultPeriod").value = "Nov 2026";
+  sandbox.previewImportRows();
+  assert.match(element("preview").innerHTML, /1 row\(s\) ready to import/);
+  sandbox.confirmImport();
+
+  const saved = JSON.parse(storage.get("impactbrief_v5"));
+  assert.ok(saved.records.some(record => record.centre === "Pashan Reading Group"));
 });
 
 test("manual centre, field-note and follow-up flows save and refresh the workspace", () => {
