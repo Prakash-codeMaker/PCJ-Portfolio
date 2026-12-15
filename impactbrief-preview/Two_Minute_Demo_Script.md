@@ -4,7 +4,7 @@
 "Impact reporting often means piecing together spreadsheets and field notes. ImpactBrief brings those inputs into one reviewable workflow. This is a fictional community reading programme."
 
 **0:15–0:40 — Excel import**  
-"Open Centre records and choose an Excel workbook. I can select a worksheet, choose the header row and review the suggested column mappings. I can correct a mapping, set a default reporting period and preview the rows. Invalid data and duplicate centre-period entries are excluded before I confirm anything. The workbook is parsed locally in the browser."
+"Open Centre records and download the sample Excel workbook. It has a Read Me tab and a Monthly Register tab with its headers on row two. Choose the workbook, select Monthly Register, and review the suggested column mappings. I can correct a mapping, set a default reporting period and preview the rows. Invalid data and duplicate centre-period entries are excluded before I confirm anything. The workbook is parsed locally in the browser."
 
 **0:40–1:05 — Review field evidence**  
 "Open Review points. The field notes are grouped into themes using their text and recorded categories. Each note keeps its original ID and is shown beside a matching centre register row where the centre and period match. The report counts how many notes have a register match and leaves unmatched observations visible. This is keyword-assisted grouping, not a live AI judgement."
