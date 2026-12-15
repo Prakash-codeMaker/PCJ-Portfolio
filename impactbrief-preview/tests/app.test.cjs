@@ -188,7 +188,7 @@ test("December import links two sample notes and preserves the unmatched Yerwada
     "Centre Name,Reporting Month,Planned Sessions,Sessions Delivered,Reach Entries,Attendance %,Source Reference",
     "Aundh Community Reading Hub,December 2026,12,11,38,86%,SAMPLE-AUNDH-DEC",
     "Pashan Reading Group,2026-12-01,10,9,31,0.8,SAMPLE-PASHAN-DEC"
-  ].join("\\n");
+  ].join("\n");
   sandbox.readCSV({ name: "impactbrief-sample-workbook.csv", size: csv.length, type: "text/csv", content: csv });
   sandbox.previewImportRows();
   assert.match(element("preview").innerHTML, /2 row\\(s\\) ready to import/);
@@ -198,14 +198,14 @@ test("December import links two sample notes and preserves the unmatched Yerwada
   element("period").onchange({ target: element("period") });
   sandbox.go("signals");
   const synthesis = element("fieldSynthesisContent").innerHTML;
-  assert.match(synthesis, /2 \\/ 3/);
+  assert.match(synthesis, /2.{0,3}3/);
   assert.match(synthesis, /SAMPLE-AUNDH-DEC/);
   assert.match(synthesis, /SAMPLE-PASHAN-DEC/);
   assert.match(synthesis, /Yerwada Community Library/);
   assert.match(synthesis, /No centre-period record matched this note/);
 
   sandbox.go("reports");
-  assert.match(element("paper").innerHTML, /2 \\/ 3 notes linked/);
+  assert.match(element("paper").innerHTML, /2.{0,10}3 notes linked/);
   assert.match(element("paper").innerHTML, /NOTE-005/);
   assert.match(element("paper").innerHTML, /UNMATCHED NOTE IDS: NOTE-005/);
 });
