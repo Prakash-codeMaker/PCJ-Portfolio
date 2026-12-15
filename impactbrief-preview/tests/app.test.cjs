@@ -165,7 +165,7 @@ test("field evidence themes appear in review and report with source-linked actio
   const report = element("paper").innerHTML;
   assert.match(report, /Themes in field notes/);
   assert.match(report, /NOTE-002/);
-  assert.match(report, /register match/);
+  assert.match(report, /to a register record/);
   assert.match(report, /register-linked/);
   assert.match(report, /Outcome evidence and limitations/);
 
@@ -307,10 +307,10 @@ test("sample Excel workbook provides instructions and a register with a second-r
   sandbox.sampleXLSX();
   assert.deepEqual(createdWorkbook.SheetNames, ["Read Me", "Monthly Register"]);
   assert.match(createdWorkbook.Sheets["Monthly Register"][0][0], /MONTHLY REGISTER/);
-  assert.deepEqual(createdWorkbook.Sheets["Monthly Register"][1], [
+  assert.equal(createdWorkbook.Sheets["Monthly Register"][1].join("|"), [
     "Centre Name", "Reporting Month", "Planned Sessions", "Sessions Delivered",
     "Reach Entries", "Attendance %", "Source Reference"
-  ]);
+  ].join("|"));
   assert.equal(downloadArgs[0], "impactbrief-sample-workbook.xlsx");
   assert.match(downloadArgs[2], /spreadsheetml/);
 });
