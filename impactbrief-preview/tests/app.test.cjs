@@ -159,7 +159,7 @@ test("field evidence themes appear in review and report with source-linked actio
   assert.match(synthesis, /NOTE-001/);
   assert.match(synthesis, /REG-001/);
   assert.match(synthesis, /CSV-READ-01/);
-  assert.match(synthesis, /not proof that the issue is widespread/);
+  assert.match(synthesis, /grouping is not an AI judgement/);
 
   sandbox.go("reports");
   const report = element("paper").innerHTML;
@@ -179,6 +179,35 @@ test("field evidence themes appear in review and report with source-linked actio
   sandbox.saveTask();
   const saved = JSON.parse(storage.get("impactbrief_v5"));
   assert.equal(saved.tasks[0].source, "NOTE-001");
+});
+
+
+test("December import links two sample notes and preserves the unmatched Yerwada gap", () => {
+  const { sandbox, element } = bootApplication();
+  const csv = [
+    "Centre Name,Reporting Month,Planned Sessions,Sessions Delivered,Reach Entries,Attendance %,Source Reference",
+    "Aundh Community Reading Hub,December 2026,12,11,38,86%,SAMPLE-AUNDH-DEC",
+    "Pashan Reading Group,2026-12-01,10,9,31,0.8,SAMPLE-PASHAN-DEC"
+  ].join("\\n");
+  sandbox.readCSV({ name: "impactbrief-sample-workbook.csv", size: csv.length, type: "text/csv", content: csv });
+  sandbox.previewImportRows();
+  assert.match(element("preview").innerHTML, /2 row\\(s\\) ready to import/);
+  sandbox.confirmImport();
+
+  element("period").value = "Dec 2026";
+  element("period").onchange({ target: element("period") });
+  sandbox.go("signals");
+  const synthesis = element("fieldSynthesisContent").innerHTML;
+  assert.match(synthesis, /2 \\/ 3/);
+  assert.match(synthesis, /SAMPLE-AUNDH-DEC/);
+  assert.match(synthesis, /SAMPLE-PASHAN-DEC/);
+  assert.match(synthesis, /Yerwada Community Library/);
+  assert.match(synthesis, /No centre-period record matched this note/);
+
+  sandbox.go("reports");
+  assert.match(element("paper").innerHTML, /2 \\/ 3 notes linked/);
+  assert.match(element("paper").innerHTML, /NOTE-005/);
+  assert.match(element("paper").innerHTML, /UNMATCHED NOTE IDS: NOTE-005/);
 });
 
 test("CSV import preview identifies invalid and duplicate rows before confirmation", () => {
@@ -311,6 +340,12 @@ test("sample Excel workbook provides instructions and a register with a second-r
     "Centre Name", "Reporting Month", "Planned Sessions", "Sessions Delivered",
     "Reach Entries", "Attendance %", "Source Reference"
   ].join("|"));
+  
+  assert.equal(createdWorkbook.Sheets["Monthly Register"][2][0], "Aundh Community Reading Hub");
+  assert.equal(createdWorkbook.Sheets["Monthly Register"][2][1], "December 2026");
+  assert.equal(createdWorkbook.Sheets["Monthly Register"][3][0], "Pashan Reading Group");
+  assert.match(createdWorkbook.Sheets["Read Me"].flat().join(" "), /select December 2026/);
+  assert.match(createdWorkbook.Sheets["Read Me"].flat().join(" "), /one is deliberately unmatched/);
   assert.equal(downloadArgs[0], "impactbrief-sample-workbook.xlsx");
   assert.match(downloadArgs[2], /spreadsheetml/);
 });
