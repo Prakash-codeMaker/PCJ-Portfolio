@@ -109,6 +109,32 @@ test("field-note synthesis groups observations and links matching register evide
   assert.match(allPeriods.method, /not an AI judgement/);
 });
 
+
+test("December sample workbook scenario links two notes and leaves one unmatched", () => {
+  const records = [
+    { id: "REG-DEC-001", centre: "Aundh Community Reading Hub", period: "December 2026", planned: 12, held: 11, reach: 38, attendance: 86, source: "SAMPLE-AUNDH-DEC" },
+    { id: "REG-DEC-002", centre: "Pashan Reading Group", period: "2026-12-01", planned: 10, held: 9, reach: 31, attendance: 80, source: "SAMPLE-PASHAN-DEC" }
+  ];
+  const notes = [
+    { id: "NOTE-003", centre: "Aundh Community Reading Hub", category: "Programme delivery", date: "2026-12-08", text: "The December register records 11 of 12 planned sessions delivered. Room access was unavailable for one session." },
+    { id: "NOTE-004", centre: "Pashan Reading Group", category: "Data quality", date: "2026-12-10", text: "Follow-up reading assessments are missing for part of the December cohort." },
+    { id: "NOTE-005", centre: "Yerwada Community Library", category: "Data quality", date: "2026-12-12", text: "No December centre-period register row has been supplied for this centre." }
+  ];
+  const result = Core.synthesizeFieldNotes(notes, records, "December 2026");
+  const allNotes = result.themes.flatMap(theme => theme.notes);
+  assert.equal(result.noteCount, 3);
+  assert.equal(allNotes.filter(note => note.registerRecords.length > 0).length, 2);
+  assert.equal(allNotes.filter(note => note.registerRecords.length === 0).length, 1);
+  assert.equal(allNotes.find(note => note.id === "NOTE-003").registerRecords[0].source, "SAMPLE-AUNDH-DEC");
+  assert.equal(allNotes.find(note => note.id === "NOTE-004").registerRecords[0].source, "SAMPLE-PASHAN-DEC");
+  assert.deepEqual(allNotes.find(note => note.id === "NOTE-005").registerRecords, []);
+  const totals = Core.aggregateRecords(records, "December 2026");
+  assert.equal(totals.planned, 22);
+  assert.equal(totals.held, 20);
+  assert.equal(totals.reach, 69);
+  assert.equal(totals.avg, 83);
+});
+
 test("spreadsheet import suggests flexible headers and normalizes dates and percentages", () => {
   const headers = [
     "Centre Name", "Reporting Month", "Planned Sessions", "Sessions Delivered",
