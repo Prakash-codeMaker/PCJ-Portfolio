@@ -282,6 +282,39 @@ test("Excel workbook import exposes multiple sheets and reads the selected works
   assert.ok(saved.records.some(record => record.centre === "Pashan Reading Group"));
 });
 
+test("sample Excel workbook provides instructions and a register with a second-row header", () => {
+  const { sandbox } = bootApplication();
+  let createdWorkbook = null;
+  let downloadArgs = null;
+  sandbox.XLSX = {
+    utils: {
+      book_new() { return { SheetNames: [], Sheets: {} }; },
+      aoa_to_sheet(rows) { return rows; },
+      book_append_sheet(workbook, sheet, name) {
+        workbook.SheetNames.push(name);
+        workbook.Sheets[name] = sheet;
+      }
+    },
+    write(workbook, options) {
+      createdWorkbook = workbook;
+      assert.equal(options.bookType, "xlsx");
+      assert.equal(options.type, "array");
+      return new ArrayBuffer(4);
+    }
+  };
+  sandbox.download = (...args) => { downloadArgs = args; };
+
+  sandbox.sampleXLSX();
+  assert.deepEqual(createdWorkbook.SheetNames, ["Read Me", "Monthly Register"]);
+  assert.match(createdWorkbook.Sheets["Monthly Register"][0][0], /MONTHLY REGISTER/);
+  assert.deepEqual(createdWorkbook.Sheets["Monthly Register"][1], [
+    "Centre Name", "Reporting Month", "Planned Sessions", "Sessions Delivered",
+    "Reach Entries", "Attendance %", "Source Reference"
+  ]);
+  assert.equal(downloadArgs[0], "impactbrief-sample-workbook.xlsx");
+  assert.match(downloadArgs[2], /spreadsheetml/);
+});
+
 test("manual centre, field-note and follow-up flows save and refresh the workspace", () => {
   const { sandbox, element, storage } = bootApplication();
 
