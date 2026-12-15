@@ -1,19 +1,19 @@
 # Two-minute demo walkthrough
 
-**0:00–0:20 — The problem and workspace**  
+**0:00–0:15 — The problem and workspace**  
 "Impact reporting often means piecing together spreadsheets and field notes. ImpactBrief brings those inputs into one reviewable workflow. This is a fictional community reading programme."
 
-**0:20–0:40 — Overview and checks**  
-"Here are planned and completed sessions, centre-reported reach entries and attendance. The review checks explain what triggered them and identify their source. These are prompts for staff, not predictions."
+**0:15–0:40 — Excel import**  
+"Open Centre records and choose an Excel workbook. I can select a worksheet, choose the header row and review the suggested column mappings. I can correct a mapping, set a default reporting period and preview the rows. Invalid data and duplicate centre-period entries are excluded before I confirm anything. The workbook is parsed locally in the browser."
 
-**0:40–1:05 — Field evidence synthesis**  
-"Open Review points and scroll to Field evidence. The notes are grouped into themes using their text and recorded categories. Each note keeps its ID, date and centre. Where the centre name matches, the related register row and its source reference appear beside it. This is transparent keyword grouping, not a live AI judgement."
+**0:40–1:05 — Review field evidence**  
+"Open Review points. The field notes are grouped into themes using their text and recorded categories. Each note keeps its original ID and is shown beside a matching centre register row where the centre and period match. The report counts how many notes have a register match and leaves unmatched observations visible. This is keyword-assisted grouping, not a live AI judgement."
 
-**1:05–1:25 — Turn an observation into action**  
-"Create a follow-up directly from a note. The task carries the note ID as its evidence reference and gets an owner and due date. The team can then track completion."
+**1:05–1:25 — Turn evidence into action**  
+"Create a follow-up directly from an observation. The note ID carries into the action as its evidence reference, with an owner and due date."
 
-**1:25–1:45 — Report**  
-"The monthly brief now includes field themes, original note references and matching register context, alongside the programme figures. It distinguishes activities and reach from outcome evidence. There is no matched assessment dataset, so it makes no learning-gain claim."
+**1:25–1:50 — Report**  
+"The monthly brief combines session figures, field-note themes, source references, and the percentage of observations with a matching register record. It separates activity and reach from outcome evidence and does not claim learning gains without matched assessments."
 
-**1:45–2:00 — Trust and limits**  
-"The prototype uses fictional data and local browser storage. It does not call a live AI model or send programme data to an LLM. Human review is required before sharing. The next step is user validation with programme staff and, with privacy safeguards, a carefully evaluated AI drafting layer."
+**1:50–2:00 — Trust and limits**  
+"All data is fictional and stays in this browser. The prototype does not call a live AI model. Formula values are read from the workbook's saved values, and human review is required before sharing."
