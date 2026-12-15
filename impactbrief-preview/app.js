@@ -104,14 +104,19 @@ function renderJournal(){$("noteCount").textContent=state.notes.length+" ENTRIES
 function report(){
   const t=total(),ss=signals().filter(signal=>signal.level!=="clear"),synthesis=fieldSynthesis();
   const visibleNoteIds=new Set(synthesis.themes.flatMap(theme=>theme.notes.map(note=>note.id)));
+  const allThemeNotes=synthesis.themes.flatMap(theme=>theme.notes);
+  const linkedNoteCount=allThemeNotes.filter(note=>note.registerRecords.length>0).length;
+  const centreCount=new Set(allThemeNotes.map(note=>note.centre.trim().toLowerCase()).filter(Boolean)).size;
   const noteThemes=synthesis.themes.length?synthesis.themes.map(theme=>{
+    const matched=theme.notes.filter(note=>note.registerRecords.length>0).length;
+    const themeCentres=new Set(theme.notes.map(note=>note.centre.trim().toLowerCase()).filter(Boolean)).size;
     const notes=theme.notes.map(note=>{
       const register=note.registerRecords.length
         ? '<p class="mono">RELATED REGISTER: '+note.registerRecords.map(record=>esc(record.id)+' ('+record.held+'/'+record.planned+' sessions; '+record.attendance+'% attendance; '+esc(record.source)+')').join("; ")+'</p>'
         : '<p class="mono">NO MATCHING CENTRE-PERIOD REGISTER ROW</p>';
       return '<div class="report-observation"><div class="evidence"><span>'+esc(note.centre)+' · '+esc(note.id)+' · '+esc(note.date)+'</span><b>'+esc(note.category)+'</b></div><p>'+esc(note.text)+'</p>'+register+'</div>';
     }).join("");
-    return '<div class="report-theme"><h4>'+esc(theme.label)+' · '+theme.noteCount+' note'+(theme.noteCount===1?"":"s")+'</h4>'+notes+'</div>';
+    return '<div class="report-theme"><h4>'+esc(theme.label)+' · '+theme.noteCount+' note'+(theme.noteCount===1?"":"s")+' · '+themeCentres+' centre'+(themeCentres===1?"":"s")+' · '+matched+'/'+theme.noteCount+' register-linked</h4>'+notes+'</div>';
   }).join(""):'<p>No field notes are available for this reporting period.</p>';
   const followUps=ss.length?'<ul>'+ss.map(signal=>'<li><b>'+esc(signal.title)+':</b> '+esc(signal.text)+' <span class="mono">['+esc(signal.source)+']</span></li>').join("")+'</ul>':'<p>No configured rule-based flags were triggered. This does not prove data completeness.</p>';
   $("paper").innerHTML=
@@ -120,7 +125,7 @@ function report(){
     '<p class="paper-lede">A working summary of the sample figures and field notes for your monthly check-in. Confirm anything unclear with the centre team before sharing. The figures are fictional.</p>'+
     '<div class="paper-stats"><div class="paper-stat"><b>'+t.reach+'</b><span>Centre-reported reach entries</span></div><div class="paper-stat"><b>'+t.held+' / '+t.planned+'</b><span>Sessions held / planned</span></div><div class="paper-stat"><b>'+Math.round(t.avg)+'%</b><span>Simple mean attendance</span></div></div>'+
     '<div class="paper-section"><h3>01 / Delivery and participation</h3><p>The register contains '+t.held+' completed sessions against '+t.planned+' planned sessions across '+t.rs.length+' centre records, a delivery rate of '+Math.round(t.delivery)+'%. It also contains '+t.reach+' centre-reported reach entries. These entries are not deduplicated and should not be described as unique participants.</p></div>'+
-    '<div class="paper-section"><h3>02 / Themes in field notes</h3><p>'+esc(synthesis.noteCount)+' field note(s) are grouped by their recorded category and text keywords. Review the source observations and related register rows; keyword grouping is not an AI judgement, verification or a measure of prevalence or impact.</p>'+noteThemes+'</div>'+
+    '<div class="paper-section"><h3>02 / Themes in field notes</h3><p>'+esc(synthesis.noteCount)+' field note(s) are grouped by their recorded category and text keywords across '+centreCount+' centre(s). Exact centre-name matching linked '+linkedNoteCount+' of '+synthesis.noteCount+' note(s) to a register record for this reporting period; unmatched notes remain visible as an evidence gap. This is an organising aid, not an AI judgement, verification or a measure of prevalence or impact.</p>'+noteThemes+'</div>'+
     '<div class="paper-section"><h3>03 / What needs follow-up</h3>'+followUps+'</div>'+
     '<div class="paper-section"><h3>04 / Outcome evidence and limitations</h3><p>No matched baseline and follow-up assessment dataset is included in this demonstration. No learning gain, causal effect or programme impact estimate is calculated. Attendance and reach are implementation measures, not proof of improved reading ability.</p></div>'+
     '<div class="paper-section"><h3>05 / Evidence register</h3>'+t.rs.map(r=>'<div class="evidence"><span>'+esc(r.centre)+' · '+esc(r.id)+'</span><b class="mono">'+esc(r.source)+'</b></div>').join("")+state.notes.filter(n=>visibleNoteIds.has(n.id)).map(n=>'<div class="evidence"><span>'+esc(n.centre)+' · '+esc(n.id)+'</span><b class="mono">FIELD NOTE</b></div>').join("")+'</div>'+
