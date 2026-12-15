@@ -173,7 +173,16 @@ function cmdRender(){let q=$("commandInput").value.toLowerCase();$("commandList"
 $("searchOpen").onclick=openCmd;$("commandInput").oninput=cmdRender;$("commandBack").onclick=e=>{if(e.target===$("commandBack"))closeCmd()};document.addEventListener("keydown",e=>{if(e.key==="/"&&!["INPUT","TEXTAREA"].includes(document.activeElement.tagName)){e.preventDefault();openCmd()}if(e.key==="Escape"){closeCmd();closeModal()}});
 $("period").onchange=e=>{period=e.target.value==="All periods"?"All periods":"Nov 2026";overview();report()};
 $("recordSearch").oninput=renderData;$("taskFilter").onchange=renderActions;$("csv").onchange=e=>{if(e.target.files[0])readCSV(e.target.files[0])};
-$("restore").onchange=e=>{let f=e.target.files[0];if(!f)return;let rd=new FileReader();rd.onload=()=>{try{let x=JSON.parse(rd.result),s=x.state||x;if(!Array.isArray(s.records)||!Array.isArray(s.notes)||!Array.isArray(s.tasks))throw Error("Backup structure not recognised.");state=s;save();invalidate();
+$("restore").onchange=e=>{let f=e.target.files[0];if(!f)return;let rd=new FileReader();rd.onload=()=>{try{let x=JSON.parse(rd.result),s=x.state||x;if(!Array.isArray(s.records)||!Array.isArray(s.notes)||!Array.isArray(s.tasks))throw Error("Backup structure not recognised.");state=s;save();invalidate();all();toast("Workspace restored.")}catch(err){toast("Restore failed: "+err.message)}e.target.value=""};rd.readAsText(f)};
+$("drop").ondragover=e=>{e.preventDefault();$("drop").classList.add("drag")};$("drop").ondragleave=()=> $("drop").classList.remove("drag");$("drop").ondrop=e=>{e.preventDefault();$("drop").classList.remove("drag");let f=e.dataTransfer.files[0];if(f&&f.name.toLowerCase().endsWith(".csv"))readCSV(f);else toast("Please drop a CSV file.")};
+function invalidate(){
+  reviewed = false;
+  state.review = null;
+  $("reviewMsg").textContent = "Workspace changed. Review the refreshed brief again.";
+  save();
+}
+function all(){overview();renderSignals();renderData();renderJournal();report();renderActions()}
+
 function restoreBackup(file){
   const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
   if (!file) return;
@@ -206,13 +215,4 @@ if (state.review) {
 const today = new Date();
 $("reviewDate").value = [today.getFullYear(), String(today.getMonth()+1).padStart(2,"0"), String(today.getDate()).padStart(2,"0")].join("-");
 
-all();toast("Workspace restored.")}catch(err){toast("Restore failed: "+err.message)}e.target.value=""};rd.readAsText(f)};
-$("drop").ondragover=e=>{e.preventDefault();$("drop").classList.add("drag")};$("drop").ondragleave=()=> $("drop").classList.remove("drag");$("drop").ondrop=e=>{e.preventDefault();$("drop").classList.remove("drag");let f=e.dataTransfer.files[0];if(f&&f.name.toLowerCase().endsWith(".csv"))readCSV(f);else toast("Please drop a CSV file.")};
-function invalidate(){
-  reviewed = false;
-  state.review = null;
-  $("reviewMsg").textContent = "Workspace changed. Review the refreshed brief again.";
-  save();
-}
-function all(){overview();renderSignals();renderData();renderJournal();report();renderActions()}
-
+all();
