@@ -372,9 +372,9 @@ const pages=[["Overview","overview"],["Review points","signals"],["Centre record
 function cmdRender(){let q=$("commandInput").value.toLowerCase();$("commandList").innerHTML=pages.filter(x=>x[0].toLowerCase().includes(q)).map(x=>'<button onclick="go(&#39;'+x[1]+'&#39;);closeCmd()">↗ &nbsp; '+x[0]+'</button>').join("")||'<p style="font-size:10px;color:#888;padding:8px">No matching page.</p>'}
 $("searchOpen").onclick=openCmd;$("commandInput").oninput=cmdRender;$("commandBack").onclick=e=>{if(e.target===$("commandBack"))closeCmd()};document.addEventListener("keydown",e=>{if(e.key==="/"&&!["INPUT","TEXTAREA"].includes(document.activeElement.tagName)){e.preventDefault();openCmd()}if(e.key==="Escape"){closeCmd();closeModal()}});
 $("period").onchange=e=>{period=e.target.value==="All periods"?"All periods":"Nov 2026";overview();renderSignals();report()};
-$("recordSearch").oninput=renderData;$("taskFilter").onchange=renderActions;$("csv").onchange=e=>{if(e.target.files[0])readCSV(e.target.files[0])};
+$("recordSearch").oninput=renderData;$("taskFilter").onchange=renderActions;$("csv").onchange=e=>{if(e.target.files[0])handleImportFile(e.target.files[0])};
 $("restore").onchange=e=>{let f=e.target.files[0];if(!f)return;let rd=new FileReader();rd.onload=()=>{try{let x=JSON.parse(rd.result),s=x.state||x;if(!Array.isArray(s.records)||!Array.isArray(s.notes)||!Array.isArray(s.tasks))throw Error("Backup structure not recognised.");state=s;save();invalidate();all();toast("Workspace restored.")}catch(err){toast("Restore failed: "+err.message)}e.target.value=""};rd.readAsText(f)};
-$("drop").ondragover=e=>{e.preventDefault();$("drop").classList.add("drag")};$("drop").ondragleave=()=> $("drop").classList.remove("drag");$("drop").ondrop=e=>{e.preventDefault();$("drop").classList.remove("drag");let f=e.dataTransfer.files[0];if(f&&f.name.toLowerCase().endsWith(".csv"))readCSV(f);else toast("Please drop a CSV file.")};
+$("drop").ondragover=e=>{e.preventDefault();$("drop").classList.add("drag")};$("drop").ondragleave=()=> $("drop").classList.remove("drag");$("drop").ondrop=e=>{e.preventDefault();$("drop").classList.remove("drag");const file=e.dataTransfer.files[0];if(file)handleImportFile(file);else toast("Choose a CSV or Excel workbook.")};
 function invalidate(){
   reviewed = false;
   state.review = null;
