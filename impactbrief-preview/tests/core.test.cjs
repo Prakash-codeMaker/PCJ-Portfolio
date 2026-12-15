@@ -71,6 +71,42 @@ test("signal generation links flags to supplied evidence and never invents outco
   assert.match(signals[0].text, /cannot be estimated/);
 });
 
+test("field-note synthesis groups observations and links matching register evidence", () => {
+  const notes = [
+    {
+      id: "NOTE-001", centre: "Hadapsar Reading Club", category: "Programme delivery",
+      date: "2026-11-22", text: "Two sessions were cancelled because the community room was unavailable."
+    },
+    {
+      id: "NOTE-002", centre: "Katraj Learning Circle", category: "Data quality",
+      date: "2026-11-26", text: "Follow-up reading assessments are missing for part of the cohort."
+    },
+    {
+      id: "NOTE-003", centre: "Hadapsar Reading Club", category: "Programme delivery",
+      date: "2026-12-02", text: "The Saturday session moved to a new venue."
+    }
+  ];
+  const records = [
+    {
+      id: "REG-001", centre: "Hadapsar Reading Club", period: "Nov 2026",
+      planned: 20, held: 18, reach: 72, attendance: 81, source: "CSV-READ-01"
+    }
+  ];
+
+  const november = Core.synthesizeFieldNotes(notes, records, "November 2026");
+  assert.equal(november.noteCount, 2);
+  assert.deepEqual(november.themes.map(theme => theme.id).sort(), ["data-completeness", "delivery-access"]);
+  const delivery = november.themes.find(theme => theme.id === "delivery-access");
+  assert.equal(delivery.notes[0].id, "NOTE-001");
+  assert.equal(delivery.notes[0].registerRecords[0].id, "REG-001");
+  assert.equal(delivery.notes[0].registerRecords[0].source, "CSV-READ-01");
+
+  const allPeriods = Core.synthesizeFieldNotes(notes, records, "All periods");
+  assert.equal(allPeriods.noteCount, 3);
+  assert.ok(allPeriods.themes.find(theme => theme.id === "delivery-access").notes.some(note => note.id === "NOTE-003"));
+  assert.match(allPeriods.method, /not an AI judgement/);
+});
+
 test("workspace validation accepts the fictional demo schema", () => {
   const result = Core.validateWorkspace({
     records: [{
