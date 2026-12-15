@@ -143,6 +143,35 @@ test("application boots, renders the overview and opens the report page", () => 
   assert.match(element("paper").innerHTML, /Evidence register/);
 });
 
+test("field evidence themes appear in review and report with source-linked actions", () => {
+  const { sandbox, element, storage } = bootApplication();
+
+  sandbox.go("signals");
+  const synthesis = element("fieldSynthesisContent").innerHTML;
+  assert.match(synthesis, /Delivery &amp; access/);
+  assert.match(synthesis, /Data completeness &amp; quality/);
+  assert.match(synthesis, /NOTE-001/);
+  assert.match(synthesis, /REG-001/);
+  assert.match(synthesis, /CSV-READ-01/);
+  assert.match(synthesis, /not proof that the issue is widespread/);
+
+  sandbox.go("reports");
+  const report = element("paper").innerHTML;
+  assert.match(report, /Themes in field notes/);
+  assert.match(report, /NOTE-002/);
+  assert.match(report, /Outcome evidence and limitations/);
+
+  sandbox.createActionFromNote("NOTE-001");
+  assert.equal(element("modalTitle").textContent, "Create follow-up action");
+  assert.match(element("modalBody").innerHTML, /NOTE-001/);
+  element("mTask").value = "Verify the venue change and missed sessions";
+  element("mOwner").value = "Programme manager";
+  element("mDue").value = "2026-12-22";
+  sandbox.saveTask();
+  const saved = JSON.parse(storage.get("impactbrief_v5"));
+  assert.equal(saved.tasks[0].source, "NOTE-001");
+});
+
 test("CSV import preview identifies invalid and duplicate rows before confirmation", () => {
   const { sandbox, element, storage } = bootApplication();
   const csv = [
