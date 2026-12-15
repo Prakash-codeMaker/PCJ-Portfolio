@@ -11,7 +11,7 @@ tasks:[
 {id:"ACT-001",title:"Confirm whether missed Hadapsar sessions were rescheduled",owner:"Programme manager",due:"2026-12-18",done:false,source:"NOTE-001"},
 {id:"ACT-002",title:"Reconcile missing follow-up assessment records",owner:"Learning lead",due:"2026-12-20",done:false,source:"NOTE-002"},
 {id:"ACT-003",title:"Agree a weekly source-reference format with centre teams",owner:"Centre coordinators",due:"2026-12-22",done:true,source:"DATA-QUALITY"}]};
-let state=load(),reviewed=false,pending=[],period="Nov 2026";
+let state=load(),reviewed=false,pending=[],period="Nov 2026",importSession=null;
 function load(){
   try {
     for (const key of ["impactbrief_v5", "impactbrief_v4"]) {
@@ -142,74 +142,208 @@ function taskModal(s){modal("Create follow-up action",'<div class="field"><label
 function saveTask(){let title=$("mTask").value.trim(),owner=$("mOwner").value.trim(),due=$("mDue").value,source=$("mSource").value.trim();if(!title||!owner||!due){toast("Add an action, owner and due date.");return}state.tasks.unshift({id:nextId("ACT",state.tasks),title,owner,due,source:source||"WORKSPACE",done:false});save();closeModal();renderActions();toast("Action created.")}
 function fromSignal(id){let s=signals().find(x=>x.id===id);if(s)taskModal(s)}function toggleTask(id){let t=state.tasks.find(x=>x.id===id);if(!t)return;t.done=!t.done;save();renderActions();toast(t.done?"Action completed.":"Action reopened.")}
 function parseCSV(text){ return ImpactBriefCore.parseCSV(text); }
-function readCSV(file){
-  const MAX_FILE_BYTES = 2 * 1024 * 1024;
-  if (!file) return;
-  if (file.size > MAX_FILE_BYTES) { toast("CSV is larger than 2 MB. Split it into smaller files and import them separately."); return; }
-  const reader = new FileReader();
-  reader.onerror = () => toast("The CSV file could not be read.");
-  reader.onload = () => {
-    try {
-      const rows = parseCSV(String(reader.result || ""));
-      if (rows.length < 2) throw new Error("The file must contain a header and at least one data row.");
-      if (rows.length - 1 > 5000 || state.records.length + rows.length - 1 > 5000) {
-        throw new Error("This workspace supports up to 5,000 programme records. Split the file or remove obsolete rows before importing.");
-      }
-      const headers = rows[0].map(value => String(value).trim().toLowerCase().replace(/[\s-]+/g, "_"));
-      if (headers.some(header => !header)) throw new Error("The header row contains an empty column name.");
-      if (new Set(headers).size !== headers.length) throw new Error("The header row contains duplicate column names.");
-      const aliases = {
-        centre: ["centre", "center", "site"], period: ["period", "month"],
-        planned: ["sessions_planned", "planned"], held: ["sessions_held", "held", "sessions"],
-        reach: ["reach_entries", "reach", "reached"], attendance: ["attendance", "attendance_pct"],
-        source: ["source", "source_reference"]
-      };
-      const indices = {};
-      for (const [field, names] of Object.entries(aliases)) {
-        const matches = headers.reduce((found, header, index) => names.includes(header) ? found.concat(index) : found, []);
-        if (matches.length > 1) throw new Error("Multiple columns map to the same field: " + field + ".");
-        indices[field] = matches.length ? matches[0] : -1;
-      }
-      const missing = ["centre", "planned", "held", "reach", "attendance"].filter(field => indices[field] < 0);
-      if (missing.length) throw new Error("Missing required columns: " + missing.join(", ") + ".");
-      const issues = [], accepted = [];
-      const knownPairs = new Set(state.records.map(record => String(record.centre).trim().toLowerCase() + "|" + String(record.period).trim().toLowerCase()));
-      rows.slice(1).forEach((row, offset) => {
-        const line = offset + 2;
-        if (row.length !== headers.length) { issues.push("Row " + line + ": expected " + headers.length + " columns, found " + row.length + "."); return; }
-        const read = field => indices[field] < 0 ? "" : String(row[indices[field]] == null ? "" : row[indices[field]]).trim();
-        const checked = ImpactBriefCore.validateRecord({
-          centre: read("centre"), period: read("period") || "Nov 2026", planned: read("planned"),
-          held: read("held"), reach: read("reach"), attendance: read("attendance"),
-          source: read("source") || "CSV-ROW-" + line
-        });
-        if (!checked.ok) { issues.push("Row " + line + ": " + checked.errors.join(" ")); return; }
-        const key = checked.record.centre.toLowerCase() + "|" + checked.record.period.toLowerCase();
-        if (knownPairs.has(key)) { issues.push("Row " + line + ": duplicate centre and reporting period; skipped to avoid double counting."); return; }
-        knownPairs.add(key);
-        accepted.push(checked.record);
-      });
-      pending = accepted;
-      $("preview").style.display = "block";
-      const issueList = issues.length
-        ? '<details style="margin-top:9px"><summary>' + issues.length + ' row(s) need correction or were skipped</summary><ul style="font-size:9px;line-height:1.7;color:#8b5c42;padding-left:18px">' +
-          issues.slice(0,20).map(issue => "<li>" + esc(issue) + "</li>").join("") +
-          "</ul>" + (issues.length > 20 ? '<p class="panel-sub">Showing the first 20 issues. Correct the source file and re-import to see the remaining rows.</p>' : "") + "</details>"
-        : '<p class="panel-sub">Every data row passed the current checks; no duplicate centre-period pairs were found.</p>';
-      $("preview").innerHTML =
-        '<div class="signal"><div class="signal-icon ' + (accepted.length ? "green" : "") + '">✓</div><div class="signal-copy"><b>' +
-        accepted.length + " row(s) ready to import</b><p>" + issues.length + " row(s) excluded. Nothing is added until confirmation.</p></div></div>" +
-        issueList + '<div class="table-wrap" style="margin-top:9px"><table><thead><tr><th>Centre</th><th>Period</th><th>Plan</th><th>Held</th><th>Reach</th><th>Attendance</th><th>Source</th></tr></thead><tbody>' +
-        accepted.map(record => "<tr><td>" + esc(record.centre) + "</td><td>" + esc(record.period) + "</td><td>" + record.planned +
-          "</td><td>" + record.held + "</td><td>" + record.reach + "</td><td>" + record.attendance + "%</td><td>" + esc(record.source) + "</td></tr>").join("") +
-        '</tbody></table></div><div class="actions" style="margin-top:10px"><button class="btn" onclick="cancelImport()">Cancel</button><button class="btn primary" onclick="confirmImport()" ' +
-        (accepted.length ? "" : "disabled") + '>Import ' + accepted.length + ' valid row(s)</button></div>';
-    } catch (error) { pending = []; $("preview").style.display = "none"; toast("CSV error: " + error.message); }
-  };
-  reader.readAsText(file);
+const IMPORT_MAX_FILE_BYTES = 5 * 1024 * 1024;
+const IMPORT_REQUIRED_FIELDS = ["centre","planned","held","reach","attendance"];
+const IMPORT_FIELD_LABELS = {
+  centre:"Centre / site name",
+  period:"Reporting period",
+  planned:"Sessions planned",
+  held:"Sessions held",
+  reach:"Reach entries",
+  attendance:"Attendance (%)",
+  source:"Source reference (optional)"
+};
+function importSlug(value){
+  return String(value||"").normalize("NFKD").replace(/[^A-Za-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,24).toUpperCase()||"SHEET";
 }
-function confirmImport(){pending.forEach(r=>state.records.push({...r,id:nextId("REG",state.records)}));let n=pending.length;pending=[];$("preview").style.display="none";$("csv").value="";save();invalidate();all();toast(n+" records imported.")}
-function cancelImport(){pending=[];$("preview").style.display="none";$("csv").value=""}
+function detectImportHeaderRow(rows){
+  let bestIndex=0,bestScore=-1;
+  const limit=Math.min(rows.length,30);
+  for(let index=0;index<limit;index++){
+    const row=Array.isArray(rows[index])?rows[index]:[];
+    const mapping=ImpactBriefCore.suggestImportMapping(row);
+    const requiredScore=IMPORT_REQUIRED_FIELDS.reduce((score,field)=>score+(mapping[field]>=0?1:0),0);
+    const filled=row.filter(cell=>String(cell==null?"":cell).trim()!=="").length;
+    const score=requiredScore*10+Math.min(filled,8);
+    if(score>bestScore){bestScore=score;bestIndex=index;}
+    if(requiredScore===IMPORT_REQUIRED_FIELDS.length)break;
+  }
+  return bestIndex;
+}
+function sheetRowsFromWorkbook(workbook,sheetName){
+  if(!window.XLSX||!workbook||!workbook.Sheets[sheetName])throw new Error("The selected workbook sheet could not be read.");
+  return window.XLSX.utils.sheet_to_json(workbook.Sheets[sheetName],{
+    header:1,raw:false,defval:"",blankrows:true,dateNF:"mmm yyyy"
+  });
+}
+function showImportSession(rows,details){
+  if(!Array.isArray(rows)||rows.length<2)throw new Error("The selected sheet must contain a header row and at least one data row.");
+  if(rows.length>5002)throw new Error("This sheet has more than 5,000 data rows. Split it into smaller imports.");
+  const headerIndex=detectImportHeaderRow(rows);
+  importSession={
+    fileName:details.fileName||"spreadsheet",
+    type:details.type||"CSV",
+    sheetName:details.sheetName||"CSV",
+    sheetNames:details.sheetNames||[],
+    workbook:details.workbook||null,
+    rows,
+    headerIndex,
+    mapping:ImpactBriefCore.suggestImportMapping(rows[headerIndex]||[]),
+    fallbackPeriod:period
+  };
+  pending=[];
+  $("preview").style.display="none";
+  $("preview").innerHTML="";
+  renderImportSetup();
+}
+function renderImportSetup(){
+  if(!importSession)return;
+  const headers=(importSession.rows[importSession.headerIndex]||[]).map((value,index)=>{
+    const label=String(value==null?"":value).trim()||"(blank header)";
+    return {index,label};
+  });
+  const sheetControl=importSession.sheetNames.length>1
+    ? '<div class="field"><label for="importSheet">Worksheet</label><select class="form" id="importSheet" onchange="onImportSheetChange(this.value)">'+
+      importSession.sheetNames.map(name=>'<option value="'+esc(name)+'" '+(name===importSession.sheetName?"selected":"")+'>'+esc(name)+'</option>').join("")+
+      '</select></div>'
+    : '<div class="field"><label>Source sheet</label><div class="import-static">'+esc(importSession.sheetName)+'</div></div>';
+  const headerOptions=importSession.rows.slice(0,Math.min(importSession.rows.length,30)).map((row,index)=>{
+    const sample=row.slice(0,4).map(value=>String(value==null?"":value).trim()).filter(Boolean).join(" · ").slice(0,70)||"Blank row";
+    return '<option value="'+index+'" '+(index===importSession.headerIndex?"selected":"")+'>Row '+(index+1)+' — '+esc(sample)+'</option>';
+  }).join("");
+  const mappingFields=Object.keys(IMPORT_FIELD_LABELS).map(field=>{
+    const selected=importSession.mapping[field];
+    const options='<option value="-1">Not mapped</option>'+headers.map(header=>
+      '<option value="'+header.index+'" '+(selected===header.index?"selected":"")+'>Column '+(header.index+1)+' — '+esc(header.label)+'</option>'
+    ).join("");
+    return '<div class="field mapping-field"><label for="map-'+field+'">'+IMPORT_FIELD_LABELS[field]+'</label><select class="form" id="map-'+field+'" onchange="onImportMappingChange(\''+field+'\',this.value)">'+options+'</select></div>';
+  }).join("");
+  $("importSetup").style.display="block";
+  $("importSetup").innerHTML=
+    '<div class="import-setup-head"><div><b>Review spreadsheet structure</b><p>'+esc(importSession.fileName)+' · '+esc(importSession.type)+' · processed in this browser</p></div><button class="btn" onclick="cancelImport()">Cancel</button></div>'+
+    '<div class="formgrid import-meta">'+sheetControl+
+    '<div class="field"><label for="importHeaderRow">Header row</label><select class="form" id="importHeaderRow" onchange="onImportHeaderChange(this.value)">'+headerOptions+'</select></div>'+
+    '<div class="field"><label for="importDefaultPeriod">Default period for blank cells</label><input class="form" id="importDefaultPeriod" value="'+esc(importSession.fallbackPeriod)+'" placeholder="e.g. Nov 2026"></div></div>'+
+    '<div class="mapping-heading"><b>Match columns to programme fields</b><span>We suggest matches; check them before preview.</span></div>'+
+    '<div class="formgrid mapping-grid">'+mappingFields+'</div>'+
+    '<div class="import-help">Required: centre, sessions planned, sessions held, reach entries and attendance. Reporting period and source reference can be mapped or safely defaulted. Dates formatted as month/year are normalised; percentage values such as 85% or 0.85 are converted to 85.</div>'+
+    '<div class="actions" style="margin-top:12px"><button class="btn primary" onclick="previewImportRows()">Preview validated rows →</button></div>';
+}
+function onImportSheetChange(sheetName){
+  if(!importSession||!importSession.workbook)return;
+  try{
+    const rows=sheetRowsFromWorkbook(importSession.workbook,sheetName);
+    importSession.sheetName=sheetName;
+    importSession.rows=rows;
+    importSession.headerIndex=detectImportHeaderRow(rows);
+    importSession.mapping=ImpactBriefCore.suggestImportMapping(rows[importSession.headerIndex]||[]);
+    renderImportSetup();
+  }catch(error){toast("Worksheet error: "+error.message)}
+}
+function onImportHeaderChange(value){
+  if(!importSession)return;
+  const index=Number(value);
+  if(!Number.isInteger(index)||index<0||index>=importSession.rows.length)return;
+  importSession.headerIndex=index;
+  importSession.mapping=ImpactBriefCore.suggestImportMapping(importSession.rows[index]||[]);
+  renderImportSetup();
+}
+function onImportMappingChange(field,value){
+  if(!importSession)return;
+  const index=Number(value);
+  importSession.mapping[field]=Number.isInteger(index)?index:-1;
+}
+function previewImportRows(){
+  if(!importSession)return;
+  const fallbackPeriod=$("importDefaultPeriod").value.trim();
+  const result=ImpactBriefCore.prepareImportRows(
+    importSession.rows,
+    importSession.mapping,
+    {
+      headerIndex:importSession.headerIndex,
+      fallbackPeriod,
+      sourcePrefix:importSlug(importSession.fileName)+"-"+importSlug(importSession.sheetName),
+      existingRecords:state.records
+    }
+  );
+  if(!result.ok){toast(result.error);return}
+  pending=result.accepted;
+  $("preview").style.display="block";
+  const issueList=result.issues.length
+    ? '<details class="import-issues" open><summary>'+result.issues.length+' row(s) need correction or were skipped</summary><ul>'+result.issues.slice(0,30).map(issue=>"<li>"+esc(issue)+"</li>").join("")+"</ul>"+
+      (result.issues.length>30?'<p class="panel-sub">Showing the first 30 issues. Correct the source workbook and import again to inspect the rest.</p>':"")+
+      "</details>"
+    : '<p class="panel-sub">Every populated data row passed the current checks. No duplicate centre-period pairs were found.</p>';
+  const tableRows=pending.slice(0,100).map(record=>"<tr><td>"+esc(record.centre)+"</td><td>"+esc(record.period)+"</td><td>"+record.planned+"</td><td>"+record.held+"</td><td>"+record.reach+"</td><td>"+record.attendance+"%</td><td>"+esc(record.source)+"</td></tr>").join("");
+  const more=pending.length>100?'<p class="panel-sub">Showing the first 100 of '+pending.length+' accepted rows. All accepted rows will be imported after confirmation.</p>':"";
+  $("preview").innerHTML=
+    '<div class="import-result-summary"><div><b>'+pending.length+' row(s) ready to import</b><span>'+result.issues.length+' excluded · '+result.blankRows+' blank row(s) ignored</span></div><span class="status '+(pending.length?"":"warn")+'">'+(pending.length?"READY TO REVIEW":"NO VALID ROWS")+'</span></div>'+
+    issueList+
+    '<div class="table-wrap" style="margin-top:10px"><table><thead><tr><th>Centre</th><th>Period</th><th>Plan</th><th>Held</th><th>Reach</th><th>Attendance</th><th>Source</th></tr></thead><tbody>'+tableRows+'</tbody></table></div>'+more+
+    '<div class="actions" style="margin-top:10px"><button class="btn" onclick="cancelImport()">Cancel import</button><button class="btn primary" onclick="confirmImport()" '+(pending.length?"":"disabled")+'>Import '+pending.length+' valid row(s)</button></div>';
+}
+function handleImportFile(file){
+  if(!file)return;
+  if(file.size>IMPORT_MAX_FILE_BYTES){toast("File is larger than 5 MB. Split the workbook into smaller files before importing.");return}
+  const name=String(file.name||"").toLowerCase();
+  if(name.endsWith(".csv")||file.type==="text/csv"){
+    const reader=new FileReader();
+    reader.onerror=()=>toast("The CSV file could not be read.");
+    reader.onload=()=>{
+      try{
+        const rows=parseCSV(String(reader.result||""));
+        showImportSession(rows,{fileName:file.name||"upload.csv",type:"CSV",sheetName:"CSV"});
+      }catch(error){importSession=null;$("importSetup").style.display="none";toast("CSV error: "+error.message)}
+    };
+    reader.readAsText(file);
+    return;
+  }
+  if(!/\.(xlsx|xls|xlsm|xlsb)$/i.test(name)){
+    toast("Choose a CSV or Excel workbook (.xlsx, .xls, .xlsm or .xlsb).");
+    return;
+  }
+  if(!window.XLSX||typeof window.XLSX.read!=="function"){
+    toast("Excel support could not load. CSV import is still available; check your connection and reload for Excel support.");
+    return;
+  }
+  const reader=new FileReader();
+  reader.onerror=()=>toast("The Excel workbook could not be read.");
+  reader.onload=()=>{
+    try{
+      const workbook=window.XLSX.read(reader.result,{type:"array",cellDates:true,cellText:true});
+      const sheetNames=Array.isArray(workbook.SheetNames)?workbook.SheetNames:[];
+      if(!sheetNames.length)throw new Error("No worksheets were found in this workbook.");
+      const sheetName=sheetNames[0];
+      const rows=sheetRowsFromWorkbook(workbook,sheetName);
+      showImportSession(rows,{fileName:file.name||"workbook.xlsx",type:"Excel",sheetName,sheetNames,workbook});
+    }catch(error){importSession=null;$("importSetup").style.display="none";toast("Excel import error: "+error.message)}
+  };
+  reader.readAsArrayBuffer(file);
+}
+function readCSV(file){handleImportFile(file)}
+function confirmImport(){
+  if(!pending.length)return;
+  const valid=ImpactBriefCore.prepareImportRows(
+    importSession.rows,importSession.mapping,
+    {headerIndex:importSession.headerIndex,fallbackPeriod:$("importDefaultPeriod").value.trim(),sourcePrefix:importSlug(importSession.fileName)+"-"+importSlug(importSession.sheetName),existingRecords:state.records}
+  );
+  if(!valid.ok){toast(valid.error);return}
+  valid.accepted.forEach(record=>state.records.push({...record,id:nextId("REG",state.records)}));
+  const count=valid.accepted.length;
+  if(!save())return;
+  pending=[];importSession=null;
+  $("preview").style.display="none";$("preview").innerHTML="";
+  $("importSetup").style.display="none";$("importSetup").innerHTML="";
+  $("csv").value="";
+  invalidate();all();toast(count+" records imported from the selected sheet.");
+}
+function cancelImport(){
+  pending=[];importSession=null;
+  $("preview").style.display="none";$("preview").innerHTML="";
+  $("importSetup").style.display="none";$("importSetup").innerHTML="";
+  $("csv").value="";
+}
+
 function download(name,data,type){let blob=new Blob([data],{type:type||"text/plain"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),900)}
 function sampleCSV(){download("impactbrief-sample.csv","centre,period,sessions_planned,sessions_held,reach_entries,attendance,source\nDemo Centre,Nov 2026,10,9,30,78,SAMPLE-01","text/csv")}
 function downloadReport(){report();download("impactbrief-report.html",'<!doctype html><meta charset="utf-8"><body style="font:14px Arial;max-width:850px;margin:32px auto;padding:20px">'+$("paper").innerHTML+"</body>","text/html");toast("Report downloaded.")}
