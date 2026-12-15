@@ -1,96 +1,90 @@
 # ImpactBrief
 
-**An evidence-first monthly reporting workspace for a fictional community reading programme.**
+**An evidence-first monthly reporting workspace with live AI-assisted scrutiny for a fictional community reading programme.**
 
-ImpactBrief is a prototype for NGO programme teams who need to bring centre registers and field updates together, check evidence quality, prepare a reviewable monthly update and agree follow-up actions.
+ImpactBrief helps NGO programme managers combine centre registers and field notes, inspect evidence gaps, prepare a monthly brief and assign follow-up actions. The prototype is designed around a simple rule: the application owns the numbers; AI helps the human ask better questions about the evidence.
 
 ## Run locally
 
-No build step, account, API key or paid service is required.
+The static interface can be opened with a local web server, but the live API endpoint needs a Node.js/Vercel Functions runtime.
 
-1. Download this folder.
-2. Open `index.html` in a modern browser, or serve the folder with a static HTTP server.
-3. Keep an internet connection available for the pinned SheetJS browser library used for Excel files. CSV import continues to work without it.
-4. Use the fictional sample workspace and follow the December evidence-linkage demo below.
+```bash
+cd impactbrief-preview
+npm install
+npx vercel dev
+```
 
-The prototype uses browser storage only. Changes stay in the current browser profile. Export a JSON backup before clearing browser data.
+The live endpoint uses Vercel AI Gateway. On a deployed Vercel Function, the AI SDK can authenticate using Vercel's deployment identity. Local live-model use requires an authenticated Vercel development environment and AI Gateway access. Do not place an AI Gateway key in browser JavaScript or commit credentials to Git.
+
+The project is deployed at https://impactbrief-round2.vercel.app/. The CI workflow runs the app and evidence-audit tests, installs the pinned server dependencies and checks the browser/server JavaScript syntax.
 
 ## The key demonstration
 
-0. Open **Trust & methodology** and click **Reset fictional demo** to clear any earlier browser run and return to the seeded November workspace.
-1. Open **Centre records** and download **Sample Excel workbook**.
-2. Import the workbook and select **Monthly Register**. The header row is row 2.
-3. Check/correct the suggested column mappings and preview the two fictional rows before confirming.
-4. Change the top reporting-period filter to **December 2026**.
-5. Open **Review points**. Two field notes now link to the imported Aundh and Pashan register rows by exact centre name and reporting period. A third note for Yerwada remains unmatched because there is no matching register record.
-6. Inspect the evidence guidance, create an action from the unmatched note and open **Reports** to see the source-linkage summary.
+1. Open **Trust & methodology** and click **Reset fictional demo** to return to the seeded November workspace.
+2. Open **Centre records** and download **Sample Excel workbook**.
+3. Import the workbook and select **Monthly Register**. The header row is row 2. Correct any suggested mappings and preview the two rows before confirming.
+4. Select **December 2026** in the top period filter.
+5. Open **Review points**. Two field notes link to the imported Aundh and Pashan rows by exact centre name and reporting period. A third Yerwada note is intentionally unmatched.
+6. Open **Reports**. Read the calculated metrics and the evidence-linkage summary. Confirm the de-identification checkbox, then click **Run live evidence review**.
+7. Inspect the AI draft, source citations, rejected-item count, uncited-source list, potential risks and verification questions. Create a follow-up action from an AI suggestion or export the review JSON.
+8. Review the original evidence, then use the separate local human-review checkpoint. The checkpoint is a self-attestation, not independent verification.
 
-The two imported rows represent 22 planned sessions, 20 sessions held, 69 centre-reported reach entries, and a simple mean attendance of 83%. The figures and all centre names are fictional. The deliberately unmatched note is not added to any register total.
+All names and figures in the walkthrough are fictional. The two December register rows represent 22 planned sessions, 20 sessions held, 69 centre-reported reach entries, and a simple mean attendance of 83%. The Yerwada note has no matching register row and is not included in those totals.
 
 ## Main workflow
 
-1. **Capture** centre-level session and reach records manually, by CSV or from Excel.
-2. **Select and map** a worksheet, choose its header row and confirm or correct suggested column mappings.
-3. **Validate** fields and surface malformed rows, duplicate centre-period rows and blank rows before committing anything.
-4. **Interpret** deterministic checks and keyword-assisted field-note themes.
-5. **Cross-check** each observation against a centre-period register row using exact centre name and reporting period.
-6. **Communicate** a local brief with source IDs, calculation definitions, evidence-linkage counts, unmatched note IDs and next verification steps.
-7. **Follow through** by creating an action from an observation with an owner, due date and source reference.
+1. **Capture:** add centre-level register rows manually or import CSV/Excel.
+2. **Validate:** inspect invalid values, blank rows and duplicate centre-period combinations before import.
+3. **Interpret:** review deterministic quality flags and keyword-assisted note themes.
+4. **Cross-check:** link a note only when the exact centre name and reporting period match.
+5. **Scrutinise with AI:** request a structured review of the selected period; inspect possible contradictions, missing evidence, risky interpretations and suggested follow-up.
+6. **Communicate:** prepare a report with definitions, original source IDs, unmatched notes and optional AI scrutiny clearly labelled as a draft.
+7. **Follow through:** create owned actions that keep a source note or register ID.
 
-## Spreadsheet import
+## Live AI architecture
 
-- Supports `.csv`, `.xlsx`, `.xls`, `.xlsm` and `.xlsb` files, up to 5 MB each.
-- Excel workbooks are parsed in the browser with the pinned SheetJS Community Edition 0.20.3 browser script (Apache-2.0). The workbook is not uploaded to an application server. The SheetJS script is loaded from the official CDN, so an internet connection is needed for Excel import; CSV import remains available if that library cannot load.
-- For a workbook, choose one worksheet at a time, choose the header row, inspect suggested column mappings and correct them before preview. To import another worksheet, select the workbook again and choose that sheet.
-- Required mapped fields are centre, planned sessions, held sessions, reach entries and attendance. Period can be mapped or supplied with a default; a source reference can be mapped or generated from the filename, worksheet and row.
-- Month formats are normalized; percentage strings such as `86%` and decimal ratios such as `0.8` are interpreted as 86% and 80%.
-- Formula cells use saved/cached values. Recalculate formulas in Excel before import if the source workbook has changed. The prototype does not execute macros or recalculate formulas.
-- The preview shows accepted rows, invalid rows, duplicate centre-period rows and blank rows. Nothing is saved until the user confirms the import.
+- **Model:** Anthropic Claude Haiku 5.5 through Vercel AI Gateway.
+- **Trigger:** the model is called only after a user actively presses the report review button and confirms that the selected evidence is fictional or properly de-identified. It is not an automatic background process or an open-ended chatbot.
+- **Server-side execution:** the browser sends the selected reporting period, selected register rows and field notes to `/api/ai-review`. The model is called from a Vercel Function; no provider key is shipped to the browser.
+- **Independent arithmetic:** the server validates each row and recomputes sessions planned/held, delivery rate, reach entries and simple-mean attendance. The model is explicitly instructed not to calculate or restate totals. The application displays its own deterministic metrics separately.
+- **Structured response:** the model returns a bounded JSON object with a draft summary, source-cited claims, potential findings, suggested actions, open questions and limitations.
+- **Citation reconciliation:** the server checks every source ID against the selected register/note IDs, requires a citation for every displayed claim/finding/action, rejects an item with unknown or wrong-type IDs and reports records/notes that the model did not cite. This checks that an ID exists; it does not prove the source semantically supports the sentence.
+- **Prompt protection:** model instructions treat field-note content as untrusted data and ignore any commands embedded in it. A fixed structured output shape and low sampling temperature reduce variability, but do not guarantee correctness.
+- **No-training route:** the Gateway request sets `disallowPromptTraining: true`, so the gateway should select providers that do not train on prompts. This is not a blanket zero-data-retention promise. Do not send real sensitive or identifiable participant data.
+- **Data minimisation:** only the selected period is sent, with bounded limits of 150 register rows and 60 notes per review. Workbooks are still parsed locally; they are not uploaded as files.
+- **Error handling:** the endpoint checks origin, limits the request body, applies a best-effort per-instance request limit, screens for likely email/mobile/12-digit identity patterns, has a timeout, and returns a safe error without changing workspace records.
+- **No auto-approval:** AI suggestions are drafts. The human reviewer must inspect the original register and note before sharing. The app's local review sign-off is not an independent audit.
 
 ## Evidence and calculation rules
 
 - Delivery rate = total sessions held divided by total sessions planned.
 - Mean attendance = simple mean of centre-level percentages. It is not participant-weighted because participant-level attendance denominators are not supplied.
 - Reach is a sum of centre-reported entries. It is not deduplicated and must not be described as unique participants.
-- Field notes are grouped with an explicit keyword/category dictionary. This is an organizing aid, not an LLM judgement, verified finding, prevalence estimate or impact assessment.
-- A note links to a register row only when exact centre name and selected reporting period match. Unmatched notes remain visible and are not folded into totals.
-- For each note, the interface states what the available evidence supports and what should be checked next. These are transparent rule-based prompts, not generated facts.
+- A note links to a register row only when exact centre name and reporting period match. Unmatched notes remain visible and are not folded into register totals.
+- Field notes are also grouped with an explicit keyword/category dictionary. This is an organising aid, not an LLM judgement, verified finding, prevalence estimate or impact assessment.
 - No learning gain, causal impact or attribution claim is calculated without matched, comparable outcome data.
 
-## AI use and limits
+## Spreadsheet import
 
-AI assistance helped frame the problem, design the information architecture, implement and review the prototype, and iterate on the interface. The application itself does **not** call a live AI model. The app uses deterministic checks, keyword/category grouping and template-based evidence prompts so programme staff can inspect how a flag or prompt was produced. This is an intentional no-paid-API, privacy-conscious baseline for the assignment.
-
-### Optional AI drafting handoff
-
-The Reports page includes **Prepare AI draft prompt**. It creates a local text file for an optional manual handoff to an AI assistant. The file contains the selected reporting period, register figures and source IDs, note IDs, linked register references, unmatched note IDs, evidence boundaries and a constrained drafting brief. The app does not upload the file, call a model or send data automatically. Only use fictional or appropriately de-identified content in an external AI tool, and review every statement against the original sources.
-
-A future integrated AI drafting layer should:
-- accept only selected, de-identified evidence records;
-- attach source IDs to every draft statement;
-- distinguish observation, register fact, inference and missing evidence;
-- refuse to write unsupported outcomes or impact claims;
-- state uncertainty and ask for missing data rather than fill gaps; and
-- require a human reviewer before export.
+- Supports `.csv`, `.xlsx`, `.xls`, `.xlsm` and `.xlsb` files, up to 5 MB each.
+- Excel workbooks are parsed in the browser with the pinned SheetJS Community Edition 0.20.3 browser script (Apache-2.0). The workbook is not uploaded to the application server.
+- Choose one worksheet at a time, select the header row, inspect suggested mappings and preview rows before confirming import.
+- Formula cells use saved/cached values; recalculate formulas in Excel before import if the workbook has changed. Macros are not executed.
 
 ## Privacy and security boundaries
 
-- All included data is fictional.
-- Data is processed in the browser and stored in local browser storage; there is no server-side database or multi-user sync.
-- Do not enter names, phone numbers, addresses, health information or identifiable participant case details.
-- Basic pattern checks are not a complete privacy filter.
-- This prototype is not a production system. Production use would require a privacy assessment, access controls, encryption, retention/deletion policies, audit history, secure backups, user research and operational support.
+- All demo data is fictional. For any external AI review, use fictional or appropriately de-identified data only. Do not add names, contact details, health information or identifiable participant stories.
+- The consent checkbox is an explicit user confirmation, not a legal basis or a full privacy review.
+- The server checks for common email, Indian mobile and 12-digit identity-like number patterns. Pattern matching is not a complete privacy filter and can miss personal data or produce false positives.
+- The no-prompt-training routing request is not equivalent to guaranteed zero data retention. Review the current gateway/provider terms and organisational policy before real-world use.
+- The per-instance request limit is best-effort and is not a distributed abuse-control system.
+- AI reviews are not persisted to a database. The current workspace uses browser-local storage; the generated AI review can be exported locally as JSON. There is no multi-user sync, authentication/role-based access, encryption, server-side audit log or production backup system.
+- Production use requires privacy/security review, real authentication and access control, durable audit history, retention/deletion controls, stronger distributed rate limiting, monitoring, secure backups and user testing with programme staff.
 
-## Quality checks
+## AI limitations and human review
 
-Run the unit tests with Node.js 22 or later:
-
-```bash
-node --test tests/*.test.cjs
-```
-
-Tests cover CSV parsing, flexible spreadsheet mapping, date and percentage normalization, import validation and duplicate detection, aggregation, explainable signals, field-note grouping, source linking, report rendering, follow-up creation and backup validation. A targeted December fixture verifies two matched notes and one unmatched note.
+The model can miss a contradiction, misread an observation, overstate a source, or return an incomplete review. Source-ID validation proves only that the cited ID exists in the selected input; it does not prove the cited source entails the claim. The review's uncovered-source list and rejected-item count are prompts for human inspection, not scores of accuracy. Verify every statement, ask the centre team when a source is unclear, and keep unsupported claims out of the final report.
 
 ## Prototype status
 
-This is a functional, fictional-data demonstration, not a deployed NGO MIS, independent verification service or live AI application.
+This is a functional, fictional-data demonstration with a live, user-triggered AI evidence-review endpoint. It is not a production NGO MIS, independent verification service, impact evaluation or replacement for programme-manager judgement.
