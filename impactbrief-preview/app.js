@@ -103,6 +103,7 @@ function renderData(){let q=($("recordSearch").value||"").toLowerCase();$("recor
 function renderJournal(){$("noteCount").textContent=state.notes.length+" ENTRIES";$("journal").innerHTML=state.notes.map(n=>{let d=new Date(n.date+"T00:00:00");return '<div class="entry"><div class="date">'+d.toLocaleString("en",{month:"short"}).toUpperCase()+'<b>'+d.getDate()+'</b>'+d.getFullYear()+'</div><div class="entry-body"><b>'+esc(n.centre)+'</b><p>'+esc(n.text)+'</p><div class="entry-foot"><span class="chip">'+esc(n.category)+'</span><span class="mono">'+n.id+'</span><button class="btn" onclick="editNote(&#39;'+n.id+'&#39;)">Edit</button><button class="btn" onclick="removeNote(&#39;'+n.id+'&#39;)">Remove</button></div></div></div>'}).join("")||'<div class="empty">No field notes yet.</div>'}
 function report(){
   const t=total(),ss=signals().filter(signal=>signal.level!=="clear"),synthesis=fieldSynthesis();
+  const visibleNoteIds=new Set(synthesis.themes.flatMap(theme=>theme.notes.map(note=>note.id)));
   const noteThemes=synthesis.themes.length?synthesis.themes.map(theme=>{
     const notes=theme.notes.map(note=>{
       const register=note.registerRecords.length
@@ -122,7 +123,7 @@ function report(){
     '<div class="paper-section"><h3>02 / Themes in field notes</h3><p>'+esc(synthesis.noteCount)+' field note(s) are grouped by their recorded category and text keywords. Review the source observations and related register rows; keyword grouping is not an AI judgement, verification or a measure of prevalence or impact.</p>'+noteThemes+'</div>'+
     '<div class="paper-section"><h3>03 / What needs follow-up</h3>'+followUps+'</div>'+
     '<div class="paper-section"><h3>04 / Outcome evidence and limitations</h3><p>No matched baseline and follow-up assessment dataset is included in this demonstration. No learning gain, causal effect or programme impact estimate is calculated. Attendance and reach are implementation measures, not proof of improved reading ability.</p></div>'+
-    '<div class="paper-section"><h3>05 / Evidence register</h3>'+t.rs.map(r=>'<div class="evidence"><span>'+esc(r.centre)+' · '+esc(r.id)+'</span><b class="mono">'+esc(r.source)+'</b></div>').join("")+state.notes.filter(n=>period==="All periods"||new Date(n.date+"T00:00:00Z").toLocaleString("en",{month:"short",year:"numeric"})===period).map(n=>'<div class="evidence"><span>'+esc(n.centre)+' · '+esc(n.id)+'</span><b class="mono">FIELD NOTE</b></div>').join("")+'</div>'+
+    '<div class="paper-section"><h3>05 / Evidence register</h3>'+t.rs.map(r=>'<div class="evidence"><span>'+esc(r.centre)+' · '+esc(r.id)+'</span><b class="mono">'+esc(r.source)+'</b></div>').join("")+state.notes.filter(n=>visibleNoteIds.has(n.id)).map(n=>'<div class="evidence"><span>'+esc(n.centre)+' · '+esc(n.id)+'</span><b class="mono">FIELD NOTE</b></div>').join("")+'</div>'+
     '<div class="paper-section"><h3>06 / What to do next</h3><p>Follow up with the centre teams on delivery constraints and missing assessments. Keep each source reference with any changes, then ask a programme lead to check this summary before sharing.</p></div>'+
     '<div class="footnote">IMPACTBRIEF · EVIDENCE BEFORE CLAIMS · FICTIONAL DEMONSTRATION DATA</div>';
   $("reviewStatus").textContent=reviewed?"LOCALLY REVIEWED":"NOT REVIEWED";
