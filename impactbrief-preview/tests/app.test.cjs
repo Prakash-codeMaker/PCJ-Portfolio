@@ -167,6 +167,7 @@ test("field evidence themes appear in review and report with source-linked actio
   element("mTask").value = "Verify the venue change and missed sessions";
   element("mOwner").value = "Programme manager";
   element("mDue").value = "2026-12-22";
+  element("mSource").value = "NOTE-001";
   sandbox.saveTask();
   const saved = JSON.parse(storage.get("impactbrief_v5"));
   assert.equal(saved.tasks[0].source, "NOTE-001");
