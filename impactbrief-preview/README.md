@@ -10,7 +10,8 @@ No build step, account, API key or paid service is required.
 
 1. Download this folder.
 2. Open `index.html` in a modern browser, or serve the folder with any static HTTP server.
-3. Use the fictional sample workspace, import the sample CSV, and try the workflows below.
+3. Keep an internet connection available for the pinned SheetJS browser library used for Excel files. CSV import continues to work without it.
+4. Use the fictional sample workspace, import the sample CSV or an Excel workbook, and try the workflows below.
 
 The prototype uses browser storage only. Changes stay in the current browser profile. Export a JSON backup before clearing browser data.
 
@@ -18,12 +19,23 @@ The prototype uses browser storage only. Changes stay in the current browser pro
 
 The interface is designed around a familiar monthly check-in: review centre figures, read field notes, agree follow-ups, and prepare a short update. It favours plain-language labels and visible source details over abstract analytics terminology.
 
-1. **Capture** centre-level session and reach records manually or by CSV.
-2. **Validate** fields and surface malformed rows, duplicates and data-quality risks.
-3. **Interpret** transparent, deterministic checks and keyword-assisted field-note themes.
-4. **Cross-check** each observation against a centre-period register row when the centre name matches.
-5. **Communicate** a local report with theme groupings, source IDs, calculation definitions and limitations.
-6. **Follow through** by creating an action from a finding with an owner, due date and source reference.
+1. **Capture** centre-level session and reach records manually, by CSV or from an Excel workbook.
+2. **Select and map** a worksheet, choose its header row and confirm or correct suggested column mappings.
+3. **Validate** fields and surface malformed rows, duplicates and data-quality risks before committing anything.
+4. **Interpret** transparent, deterministic checks and keyword-assisted field-note themes.
+5. **Cross-check** each observation against a centre-period register row when the centre name matches.
+6. **Communicate** a local report with theme groupings, source IDs, calculation definitions, linked-note counts and unmatched evidence gaps.
+7. **Follow through** by creating an action from a finding with an owner, due date and source reference.
+
+## Spreadsheet import
+
+- Supports `.csv`, `.xlsx`, `.xls`, `.xlsm` and `.xlsb` files, up to 5 MB each.
+- Excel workbooks are parsed in the browser with the pinned SheetJS Community Edition 0.20.3 browser script. The workbook is not uploaded to an application server. The SheetJS script is loaded from the official CDN, so an internet connection is needed for Excel import; CSV import remains available if that library cannot load.
+- For a workbook, choose one worksheet at a time, choose the header row, inspect suggested column mappings and correct them before preview. To import another worksheet, select the workbook again and choose that sheet.
+- Required mapped fields are centre, planned sessions, held sessions, reach entries and attendance. Period can be mapped or supplied with a default; a source reference can be mapped or generated from the filename, worksheet and row.
+- Common month formats are normalised (for example, `November 2026` and `2026-11-01` become `Nov 2026`). Percentage values such as `85%` and decimal ratios such as `0.85` are interpreted as 85%.
+- Formula cells use the workbook's saved/cached values. Recalculate formulas in Excel before import if the source workbook has changed. The prototype does not execute macros or recalculate formulas.
+- The preview shows accepted rows, invalid rows, duplicate centre-period rows and blank rows. Nothing is saved until the user confirms the import.
 
 ## Evidence and calculation rules
 
@@ -37,7 +49,7 @@ The interface is designed around a familiar monthly check-in: review centre figu
 
 ## AI use and limits
 
-AI assistance was used to help frame the user problem, design the information architecture, implement and review the prototype, and iterate on the interface. The application itself does **not** call a live AI model. Its signal logic and note-theme grouping are deterministic so that NGO staff can inspect why each flag appears, open the original evidence, correct the underlying record, and remain accountable for published claims. The theme grouping can miss context, place a note in an imperfect category or fail on unfamiliar language. It does not establish severity, prevalence or impact. This is an intentional privacy, cost and explainability decision for this no-paid-services assignment.
+AI assistance was used to help frame the user problem, design the information architecture, implement and review the prototype, and iterate on the interface. The application itself does **not** call a live AI model. Excel parsing uses SheetJS Community Edition 0.20.3 as a browser-side library; its presence does not mean data is sent to an AI service. Signal logic and note-theme grouping are deterministic so that NGO staff can inspect why each flag appears, open the original evidence, correct the underlying record, and remain accountable for published claims. The theme grouping can miss context, place a note in an imperfect category or fail on unfamiliar language. It does not establish severity, prevalence or impact. This is an intentional privacy, cost and explainability decision for this no-paid-services assignment.
 
 ## Privacy and security boundaries
 
@@ -55,7 +67,7 @@ Run the unit tests with Node.js 22 or later:
 node --test tests/*.test.cjs
 ```
 
-The tests cover CSV parsing, field validation, aggregation, explainable signals, field-note grouping, source linking, report rendering, follow-up creation and backup validation. The GitHub Actions workflow runs them on changes to this project.
+The tests cover CSV parsing, flexible spreadsheet header mapping, month and percentage normalization, import validation and duplicate detection, aggregation, explainable signals, field-note grouping, source linking, report rendering, follow-up creation and backup validation. The GitHub Actions workflow runs them on changes to this project.
 
 ## Prototype status
 
