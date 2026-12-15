@@ -17,6 +17,7 @@ The prototype uses browser storage only. Changes stay in the current browser pro
 
 ## The key demonstration
 
+0. Open **Trust & methodology** and click **Reset fictional demo** to clear any earlier browser run and return to the seeded November workspace.
 1. Open **Centre records** and download **Sample Excel workbook**.
 2. Import the workbook and select **Monthly Register**. The header row is row 2.
 3. Check/correct the suggested column mappings and preview the two fictional rows before confirming.
