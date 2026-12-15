@@ -182,6 +182,22 @@ test("field evidence themes appear in review and report with source-linked actio
 });
 
 
+
+test("AI drafting prompt export includes evidence IDs and explicit claim/privacy guardrails", () => {
+  const { sandbox } = bootApplication();
+  let downloaded = null;
+  sandbox.download = (...args) => { downloaded = args; };
+  sandbox.downloadAIDraftPrompt();
+  assert.equal(downloaded[0], "impactbrief-evidence-only-ai-draft-prompt.txt");
+  assert.equal(downloaded[2], "text/plain;charset=utf-8");
+  assert.match(downloaded[1], /No external AI service or upload/);
+  assert.match(downloaded[1], /Do not invent a number/);
+  assert.match(downloaded[1], /not unique people/);
+  assert.match(downloaded[1], /NOTE-001/);
+  assert.match(downloaded[1], /CSV-READ-01/);
+  assert.match(downloaded[1], /human programme manager/);
+});
+
 test("December import links two sample notes and preserves the unmatched Yerwada gap", () => {
   const { sandbox, element } = bootApplication();
   const csv = [
