@@ -464,3 +464,38 @@ input,select,textarea{max-width:100%}
   .theme-note-meta{display:grid;gap:3px}
   .theme-group-head{align-items:flex-start}
 }
+
+
+/* Spreadsheet import: mapping, preview and source review */
+.import-setup{margin-top:12px;padding:14px;border:1px solid var(--line);border-radius:11px;background:#fbfcfb}
+.import-setup-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:12px}
+.import-setup-head b{display:block;color:#3c5344;font-size:11px;font-weight:800}
+.import-setup-head p{margin:4px 0 0;color:#89958d;font-size:9px;overflow-wrap:anywhere}
+.import-static{min-height:36px;display:flex;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#f5f8f5;color:#53685a;font-size:10px}
+.import-meta{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.mapping-heading{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap;margin:7px 0 9px}
+.mapping-heading b{font-size:10px;color:#43594a}
+.mapping-heading span{font-size:9px;color:#87948b}
+.mapping-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.mapping-field label{font-size:9px}
+.mapping-field .form{min-width:0;font-size:9px}
+.import-help,.import-footnote{color:#859188;font-size:9px;line-height:1.65}
+.import-help{margin-top:9px;padding:9px 10px;border-radius:8px;background:#f0f5ef}
+.import-footnote{margin-top:10px}
+.import-result-summary{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0;padding:11px 12px;border:1px solid #e1ebe1;border-radius:9px;background:#f6faf5}
+.import-result-summary b{display:block;color:#3d5945;font-size:11px;font-weight:800}
+.import-result-summary span:not(.status){display:block;margin-top:3px;color:#849187;font-size:9px}
+.import-issues{margin:8px 0;padding:9px 11px;border:1px solid #eee3d6;border-radius:8px;background:#fffaf3}
+.import-issues summary{color:#876b3c;font-size:9px;font-weight:700}
+.import-issues ul{margin:7px 0 0;padding-left:18px;color:#8b5c42;font-size:9px;line-height:1.7}
+.import-issues li{margin:2px 0}
+@media(max-width:820px){
+  .import-meta,.mapping-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:520px){
+  .import-setup{padding:10px}
+  .import-meta,.mapping-grid{grid-template-columns:1fr}
+  .import-setup-head{display:block}
+  .import-setup-head>.btn{margin-top:9px}
+  .import-result-summary{align-items:flex-start;flex-direction:column}
+}
