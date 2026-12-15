@@ -190,7 +190,7 @@ test("AI drafting prompt export includes evidence IDs and explicit claim/privacy
   sandbox.downloadAIDraftPrompt();
   assert.equal(downloaded[0], "impactbrief-evidence-only-ai-draft-prompt.txt");
   assert.equal(downloaded[2], "text/plain;charset=utf-8");
-  assert.match(downloaded[1], /No external AI service or upload/);
+  assert.match(downloaded[1], /did not contact an AI service or upload/);
   assert.match(downloaded[1], /Do not invent a number/);
   assert.match(downloaded[1], /not unique people/);
   assert.match(downloaded[1], /NOTE-001/);
