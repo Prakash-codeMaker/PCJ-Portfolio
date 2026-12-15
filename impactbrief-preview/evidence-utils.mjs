@@ -168,7 +168,7 @@ function filterCitations(item, allowedIds, requiredType) {
     ? given.filter(id => requiredType === "register" ? !id.startsWith("REG-") : !id.startsWith("NOTE-"))
     : [];
   const valid = [...new Set(given)].filter(id => allowedIds.has(id) && !mismatched.includes(id));
-  return { valid, invalidCount: unknown.length + mismatched.length };
+  return { valid, invalidCount: new Set([...unknown, ...mismatched]).size };
 }
 
 export function reconcileAIReview(review, snapshot) {
