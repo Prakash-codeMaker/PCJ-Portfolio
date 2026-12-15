@@ -53,6 +53,7 @@ All names and figures in the walkthrough are fictional. The two December registe
 - **No-training route:** the Gateway request sets `disallowPromptTraining: true`, so the gateway should select providers that do not train on prompts. This is not a blanket zero-data-retention promise. Do not send real sensitive or identifiable participant data.
 - **Data minimisation:** only the selected period is sent, with bounded limits of 150 register rows and 60 notes per review. Workbooks are still parsed locally; they are not uploaded as files.
 - **Error handling:** the endpoint checks origin, limits the request body, applies a best-effort per-instance request limit, screens for likely email/mobile/12-digit identity patterns, has a timeout, and returns a safe error without changing workspace records.
+- **Cost guardrail:** the Vercel AI Gateway project has a $1 monthly spend budget with alerts at 50%, 75% and 100%. The budget limits this prototype's inference usage; it is not a promise that the model is free.
 - **No auto-approval:** AI suggestions are drafts. The human reviewer must inspect the original register and note before sharing. The app's local review sign-off is not an independent audit.
 
 ## Evidence and calculation rules
