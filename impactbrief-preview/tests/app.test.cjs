@@ -120,7 +120,7 @@ test("HTML loads the local app after the pinned SheetJS browser parser", () => {
   assert.match(html, /name="description"/);
   assert.match(html, /id="aiPrivacyCheck"/);
   assert.match(html, /id="aiReviewButton"/);
-  assert.match(html, /LIVE MODEL/);
+  assert.match(html, /GROQ API/);
   assert.match(html, /no names, contact details/);
   assert.doesNotMatch(html, /AI_GATEWAY_API_KEY/);
 
@@ -221,7 +221,7 @@ test("live AI review sends only the selected period and renders source-cited out
   element("aiPrivacyCheck").checked = true;
   let request = null;
   const response = {
-    model: "anthropic/claude-haiku-5.5",
+    model: "openai/gpt-oss-20b",
     generatedAt: "2026-12-15T12:00:00.000Z",
     metrics: {
       period: "Nov 2026", registerRows: 3, fieldNotes: 2, sessionsPlanned: 54,
@@ -265,7 +265,7 @@ test("live AI review sends only the selected period and renders source-cited out
   assert.equal(body.notes.length, 2);
   assert.ok(body.notes.every(note => note.date.startsWith("2026-11")));
   assert.match(element("aiReviewStatus").textContent, /Review completed/);
-  assert.match(element("aiReviewResults").innerHTML, /Claude Haiku 5.5/);
+  assert.match(element("aiReviewResults").innerHTML, /GPT-OSS 20B/);
   assert.match(element("aiReviewResults").innerHTML, /NOTE-001/);
   assert.match(element("aiReviewResults").innerHTML, /REG-001/);
   assert.match(element("aiReviewResults").innerHTML, /Potential reporting risks to verify/);
