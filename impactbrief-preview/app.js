@@ -45,7 +45,12 @@ function go(page){
   if (!target) return;
   document.querySelectorAll(".page").forEach(node => node.classList.remove("active"));
   target.classList.add("active");
-  document.querySelectorAll(".nav button").forEach(button => button.classList.toggle("active", button.dataset.page === page));
+  document.querySelectorAll(".nav button").forEach(button => {
+    const isActive = button.dataset.page === page;
+    button.classList.toggle("active", isActive);
+    if (isActive) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
+  });
   $("crumb").textContent = page.toUpperCase();
   if (page === "signals") renderSignals();
   if (page === "data") renderData();
@@ -54,6 +59,11 @@ function go(page){
   if (page === "actions") renderActions();
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
+// The sidebar is the primary way to move between workspace sections.
+document.querySelectorAll(".nav button").forEach(button => {
+  button.addEventListener("click", () => go(button.dataset.page));
+});
+
 function total(){ return ImpactBriefCore.aggregateRecords(state.records, period); }
 function signals(){ return ImpactBriefCore.deriveSignals(state.records, state.notes, period); }
 function kpis(){let t=total();$("metrics").innerHTML=[["Reach entries",t.reach,"Centre-reported, not deduplicated","users"],["Sessions delivered",t.held+"/"+t.planned,"Completed / planned","check"],["Mean attendance",Math.round(t.avg)+"%","Simple average per centre","clock"],["Reporting centres",t.rs.length,"Records in selected period","db"]].map(x=>'<div class="metric"><div class="metric-top">'+x[0]+'<span class="metric-icon">'+ico(x[3])+'</span></div><div class="metric-value">'+x[1]+'</div><div class="metric-note">'+x[2]+'</div></div>').join("")}
@@ -171,7 +181,7 @@ function signOff(){
   report(); toast("Local review recorded in this browser.");
 }
 function openCmd(){$("commandBack").classList.add("open");$("commandInput").value="";cmdRender();$("commandInput").focus()}function closeCmd(){$("commandBack").classList.remove("open")}
-const pages=[["Overview","overview"],["Intelligence","signals"],["Data room","data"],["Field journal","journal"],["Reports","reports"],["Actions","actions"],["How it works","workflow"],["Trust & methodology","method"]];
+const pages=[["Overview","overview"],["Review points","signals"],["Centre records","data"],["Field notes","journal"],["Reports","reports"],["Actions","actions"],["How it works","workflow"],["Trust & methodology","method"]];
 function cmdRender(){let q=$("commandInput").value.toLowerCase();$("commandList").innerHTML=pages.filter(x=>x[0].toLowerCase().includes(q)).map(x=>'<button onclick="go(&#39;'+x[1]+'&#39;);closeCmd()">↗ &nbsp; '+x[0]+'</button>').join("")||'<p style="font-size:10px;color:#888;padding:8px">No matching page.</p>'}
 $("searchOpen").onclick=openCmd;$("commandInput").oninput=cmdRender;$("commandBack").onclick=e=>{if(e.target===$("commandBack"))closeCmd()};document.addEventListener("keydown",e=>{if(e.key==="/"&&!["INPUT","TEXTAREA"].includes(document.activeElement.tagName)){e.preventDefault();openCmd()}if(e.key==="Escape"){closeCmd();closeModal()}});
 $("period").onchange=e=>{period=e.target.value==="All periods"?"All periods":"Nov 2026";overview();report()};
