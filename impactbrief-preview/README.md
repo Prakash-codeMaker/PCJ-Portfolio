@@ -1,8 +1,8 @@
 # ImpactBrief
 
-**Evidence-first reporting workspace for a fictional community learning programme.**
+**A practical monthly reporting workspace for a fictional community reading programme.**
 
-ImpactBrief is a prototype for NGO programme managers who need to combine routine programme registers with field observations, understand what the data can and cannot say, prepare a reviewable update, and turn gaps into owned follow-up actions.
+ImpactBrief is a prototype for NGO programme teams who need to bring centre registers and field updates together, check what needs attention, prepare a reviewable monthly update, and agree who will follow up.
 
 ## Run locally
 
@@ -15,6 +15,8 @@ No build step, account, API key or paid service is required.
 The prototype uses browser storage only. Changes stay in the current browser profile. Export a JSON backup before clearing browser data.
 
 ## Main workflow
+
+The interface is designed around a familiar monthly check-in: review centre figures, read field notes, agree follow-ups, and prepare a short update. It favours plain-language labels and visible source details over abstract analytics terminology.
 
 1. **Capture** centre-level session and reach records manually or by CSV.
 2. **Validate** fields and surface malformed rows, duplicates and data-quality risks.
