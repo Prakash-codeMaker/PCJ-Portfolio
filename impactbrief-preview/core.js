@@ -188,6 +188,128 @@
     };
   }
 
+  const IMPORT_ALIASES = {
+    centre: ["centre", "center", "site", "centrename", "centername", "learningcentre", "learningcenter", "location", "programsite"],
+    period: ["period", "month", "reportingperiod", "reportingmonth", "monthyear", "reportmonth"],
+    planned: ["sessionsplanned", "planned", "plannedsessions", "targetsessions", "sessionstarget", "plannedsessioncount"],
+    held: ["sessionsheld", "held", "sessionsdelivered", "completedsessions", "delivered", "actualsessions"],
+    reach: ["reachentries", "reach", "reached", "beneficiaries", "peoplereached", "participantsreached", "participantcount"],
+    attendance: ["attendance", "attendancepct", "attendancepercent", "attendancepercentage", "averageattendance", "avgattendance", "attendancerate"],
+    source: ["source", "sourcereference", "sourceref", "reference", "filereference", "registerid", "evidencereference"]
+  };
+
+  function normalizeImportHeader(value) {
+    return String(value == null ? "" : value).trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+  }
+
+  function suggestImportMapping(headers) {
+    const normalized = (Array.isArray(headers) ? headers : []).map(normalizeImportHeader);
+    const mapping = {};
+    Object.keys(IMPORT_ALIASES).forEach(field => {
+      const matches = normalized.reduce((found, header, index) =>
+        IMPORT_ALIASES[field].includes(header) ? found.concat(index) : found, []);
+      mapping[field] = matches.length === 1 ? matches[0] : -1;
+    });
+    return mapping;
+  }
+
+  function normalizeImportPeriod(value) {
+    if (value instanceof Date && !Number.isNaN(value.getTime())) {
+      return MONTH_ABBREVIATIONS[value.getUTCMonth()] + " " + value.getUTCFullYear();
+    }
+    const raw = String(value == null ? "" : value).trim();
+    if (!raw) return "";
+    const monthNames = {
+      january: "Jan", jan: "Jan", february: "Feb", feb: "Feb",
+      march: "Mar", mar: "Mar", april: "Apr", apr: "Apr",
+      may: "May", june: "Jun", jun: "Jun", july: "Jul", jul: "Jul",
+      august: "Aug", aug: "Aug", september: "Sep", sep: "Sep", sept: "Sep",
+      october: "Oct", oct: "Oct", november: "Nov", nov: "Nov",
+      december: "Dec", dec: "Dec"
+    };
+    const named = raw.match(/^([A-Za-z]+)[ .,/\-]+(20\d{2})$/);
+    if (named && monthNames[named[1].toLowerCase()]) return monthNames[named[1].toLowerCase()] + " " + named[2];
+    const yearFirst = raw.match(/^(20\d{2})[-/](0?[1-9]|1[0-2])(?:[-/]\d{1,2})?$/);
+    if (yearFirst) return MONTH_ABBREVIATIONS[Number(yearFirst[2]) - 1] + " " + yearFirst[1];
+    const monthFirst = raw.match(/^(0?[1-9]|1[0-2])[-/](20\d{2})$/);
+    if (monthFirst) return MONTH_ABBREVIATIONS[Number(monthFirst[1]) - 1] + " " + monthFirst[2];
+    return raw;
+  }
+
+  function normalizeImportNumber(value, field) {
+    if (value === null || value === undefined || value === "") return value;
+    if (typeof value === "number" && Number.isFinite(value)) {
+      return field === "attendance" && value > 0 && value <= 1 ? value * 100 : value;
+    }
+    let raw = String(value).trim().replace(/,/g, "");
+    if (field === "attendance" && raw.endsWith("%")) raw = raw.slice(0, -1).trim();
+    const number = Number(raw);
+    if (!Number.isFinite(number)) return value;
+    return field === "attendance" && number > 0 && number <= 1 ? number * 100 : number;
+  }
+
+  function prepareImportRows(rows, mapping, options) {
+    const settings = options || {};
+    const sourceRows = Array.isArray(rows) ? rows : [];
+    const columnMap = isPlainObject(mapping) ? mapping : {};
+    const headerIndex = Number.isInteger(settings.headerIndex) && settings.headerIndex >= 0 ? settings.headerIndex : 0;
+    const errors = [];
+    if (!sourceRows.length || headerIndex >= sourceRows.length) {
+      return { ok: false, error: "Choose a valid header row.", accepted: [], issues: [] };
+    }
+    const headers = sourceRows[headerIndex].map(value => String(value == null ? "" : value).trim());
+    const required = ["centre", "planned", "held", "reach", "attendance"];
+    const missing = required.filter(field => !Number.isInteger(Number(columnMap[field])) || Number(columnMap[field]) < 0 || Number(columnMap[field]) >= headers.length);
+    if (missing.length) {
+      return { ok: false, error: "Map these required fields to spreadsheet columns: " + missing.join(", ") + ".", accepted: [], issues: [] };
+    }
+    const fallbackPeriod = normalizeImportPeriod(settings.fallbackPeriod) || "Nov 2026";
+    const prefix = String(settings.sourcePrefix || "SPREADSHEET-IMPORT").replace(/[^A-Za-z0-9._-]/g, "-").slice(0, 48) || "SPREADSHEET-IMPORT";
+    const existingRecords = Array.isArray(settings.existingRecords) ? settings.existingRecords : [];
+    const knownPairs = new Set(existingRecords.map(record =>
+      String(record.centre || "").trim().toLowerCase() + "|" + normalizeImportPeriod(record.period).toLowerCase()
+    ));
+    const accepted = [];
+    let blankRows = 0;
+    sourceRows.slice(headerIndex + 1).forEach((row, offset) => {
+      const line = headerIndex + offset + 2;
+      if (!Array.isArray(row) || row.every(cell => String(cell == null ? "" : cell).trim() === "")) {
+        blankRows += 1;
+        return;
+      }
+      const read = field => {
+        const index = Number(columnMap[field]);
+        return Number.isInteger(index) && index >= 0 && index < row.length
+          ? row[index] == null ? "" : row[index]
+          : "";
+      };
+      const centre = String(read("centre")).trim();
+      const period = normalizeImportPeriod(read("period")) || fallbackPeriod;
+      const source = String(read("source") || (prefix + ":ROW-" + line)).trim();
+      const checked = validateRecord({
+        centre,
+        period,
+        planned: normalizeImportNumber(read("planned"), "planned"),
+        held: normalizeImportNumber(read("held"), "held"),
+        reach: normalizeImportNumber(read("reach"), "reach"),
+        attendance: normalizeImportNumber(read("attendance"), "attendance"),
+        source
+      });
+      if (!checked.ok) {
+        errors.push("Row " + line + ": " + checked.errors.join(" "));
+        return;
+      }
+      const key = checked.record.centre.toLowerCase() + "|" + normalizeImportPeriod(checked.record.period).toLowerCase();
+      if (knownPairs.has(key)) {
+        errors.push("Row " + line + ": duplicate centre and reporting period; skipped to avoid double counting.");
+        return;
+      }
+      knownPairs.add(key);
+      accepted.push(checked.record);
+    });
+    return { ok: true, accepted, issues: errors, blankRows, headers };
+  }
+
   function deriveSignals(records, notes, period) {
     const selectedPeriod = normalizeReportingPeriod(period);
     const selectedRecords = (Array.isArray(records) ? records : [])
@@ -505,6 +627,9 @@
     aggregateRecords,
     deriveSignals,
     synthesizeFieldNotes,
+    suggestImportMapping,
+    normalizeImportPeriod,
+    prepareImportRows,
     validateWorkspace,
     isValidDate
   };
