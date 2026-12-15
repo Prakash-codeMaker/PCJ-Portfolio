@@ -114,7 +114,11 @@ async function handleStatic(req, res, url) {
 
 const server = createServer(async (req, res) => {
   try {
-    const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
+    // Render terminates TLS at its proxy. Respect the forwarded protocol so
+    // same-origin checks see the browser-facing HTTPS URL, not proxy HTTP.
+    const forwardedProto = String(req.headers["x-forwarded-proto"] || "http").split(",")[0].trim().toLowerCase();
+    const protocol = forwardedProto === "https" ? "https" : "http";
+    const url = new URL(req.url || "/", `${protocol}://${req.headers.host || "localhost"}`);
     if (url.pathname.startsWith("/api/") || url.pathname === "/healthz") {
       await handleApi(req, res, url);
     } else {
