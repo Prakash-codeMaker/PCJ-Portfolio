@@ -89,6 +89,9 @@ function readCSV(file){
     try {
       const rows = parseCSV(String(reader.result || ""));
       if (rows.length < 2) throw new Error("The file must contain a header and at least one data row.");
+      if (rows.length - 1 > 5000 || state.records.length + rows.length - 1 > 5000) {
+        throw new Error("This workspace supports up to 5,000 programme records. Split the file or remove obsolete rows before importing.");
+      }
       const headers = rows[0].map(value => String(value).trim().toLowerCase().replace(/[\s-]+/g, "_"));
       if (headers.some(header => !header)) throw new Error("The header row contains an empty column name.");
       if (new Set(headers).size !== headers.length) throw new Error("The header row contains duplicate column names.");
