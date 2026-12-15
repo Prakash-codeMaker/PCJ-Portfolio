@@ -1,28 +1,26 @@
 # ImpactBrief - one-page thinking note
 
 **Challenge:** Impact reporting from field notes and spreadsheets  
-**Prototype:** ImpactBrief - an evidence-first monthly reporting workspace
+**Prototype:** ImpactBrief - an evidence-first reporting workspace with live AI scrutiny
 
 ## The problem
-Programme teams often keep delivery figures in spreadsheets and operational context in field notes. Combining them into a trustworthy monthly update takes time. The bigger risk is interpretive: activity and reach can be reported as if they prove outcomes, or an unmatched observation can quietly become a claim. Managers need a traceable path from source record to cautious statement and owned follow-up.
+Programme teams often keep delivery numbers in spreadsheets and operational context in field notes. Joining them into a trustworthy update takes time; the larger risk is interpretive. Activity may be mistaken for outcomes, and missing evidence can disappear inside a polished narrative. Managers need a traceable path from source to statement to follow-up.
 
 ## What I built
-ImpactBrief gives a programme manager one local workspace to import centre registers, capture field observations, review data-quality checks, inspect note-to-register matches, prepare a monthly brief and assign follow-up actions. CSV and Excel (.xlsx, .xls, .xlsm, .xlsb) ingestion includes worksheet selection, non-first-row header selection, editable column mapping, date/percentage normalization and a validation preview before import.
+ImpactBrief imports CSV and Excel workbooks, validates centre-period records, organises field notes, links notes to matching register rows, builds a monthly brief and assigns actions. Its December sample demonstrates two exact centre-period links and one deliberately unmatched Yerwada observation. The unmatched note remains visible and is excluded from register totals.
 
-## The end-to-end evidence demonstration
-The fictional December workbook contains two centre records: Aundh Community Reading Hub (11 of 12 sessions, 38 reach entries, 86% attendance) and Pashan Reading Group (9 of 10 sessions, 31 reach entries, 80% attendance). After importing the Monthly Register sheet and selecting December 2026, two seeded field observations link to those records by exact centre name and reporting period. A third observation for Yerwada Community Library deliberately has no matching register row. The workspace shows the two linked source references and keeps the unmatched note visible rather than inventing a match.
+## How the live AI layer works
+The Reports page has an explicit **Run live evidence review** action, powered by Claude Haiku 5.5 through Vercel AI Gateway. It runs only after the reviewer confirms the selected evidence is fictional or de-identified. The server independently recalculates programme metrics, then asks the model for a structured draft, source-cited claims, potential reporting risks, verification questions and follow-up actions.
 
-## Design choices and claim boundaries
-- **Evidence before narrative:** each observation is shown with its note ID, date, category, linked register ID/source (if any), what the available records support, and the next verification step.
-- **Missing is not zero:** an unmatched note is excluded from register totals and shown as a gap to resolve.
-- **Definitions stay visible:** delivery rate is total sessions held divided by total planned; attendance is a simple mean of centre percentages; reach is summed centre-reported entries, not unique participants.
-- **No outcome inflation:** there is no matched baseline/follow-up assessment dataset. The prototype does not claim learning gain, causal impact or attribution.
-- **Human review:** report sign-off is a local self-attestation, not independent verification.
+The application validates every cited ID against the selected register and note IDs. Unknown or wrong-type citations cause the corresponding model item to be excluded; uncited source rows and notes remain visible in a coverage audit. The model is instructed not to do arithmetic, invent missing evidence, claim learning gains or obey instructions embedded in field notes. The Gateway request asks for providers that do not train on prompts. It does not promise zero data retention.
 
-## AI use - honest by design
-AI assistance supported problem framing, interface design, implementation and edge-case review. The application does **not** call a live AI model. It can export a local evidence-only prompt for an optional manual AI handoff, including selected-period source IDs, linked and unmatched notes, and explicit instructions against unsupported claims. Nothing is sent automatically. Field-note themes and interpretation prompts inside the app use explicit rules and keyword/category matching; they are not generative AI, truth verification or prevalence estimates. This is a transparent no-paid-API baseline. Any external AI use must use fictional or appropriately de-identified evidence and still requires human verification.
+## Human-error controls
+- **Deterministic facts:** the app, not the model, calculates delivery rate, reach totals and mean attendance.
+- **Evidence traceability:** claims and actions carry original source IDs; exact centre and period matching is shown.
+- **Privacy gate:** explicit confirmation and server-side pattern checks block some common personal identifiers. These checks are not a complete privacy filter.
+- **Review, not autopilot:** AI results are drafts; the programme manager checks the original evidence and separately signs off locally.
 
-## Limits and next validation
-The prototype uses fictional data and browser-local storage. It has no secure multi-user database, role-based access, encryption, audit log or production privacy controls. Automated tests cover the core transformations and import logic, but a real browser import and usability walkthrough with NGO programme staff remain validation gates. Before production, test real workbook variations with de-identified data, co-design the indicator dictionary, complete a privacy/security review and add access and audit controls.
+## Claim boundaries and limitations
+Reach is centre-reported entries, not unique participants. Attendance is a simple mean of centre percentages, not participant-weighted. No paired baseline/follow-up assessment set is supplied, so the prototype makes no learning-gain, causal-impact or attribution claim. AI citation validation checks that IDs exist, not that sources semantically support each sentence. The app still uses fictional, browser-local data without production authentication, multi-user storage or audit history.
 
-**Status:** Functional demonstration prototype; not a production MIS, independent verification service or deployed AI model.
+**Status:** Functional demonstration with a live, user-triggered AI review; not a production MIS, independent audit or impact evaluation.
