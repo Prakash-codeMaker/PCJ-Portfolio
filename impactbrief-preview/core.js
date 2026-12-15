@@ -313,7 +313,7 @@
   const MONTH_ABBREVIATIONS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
   function normalizeReportingPeriod(value) {
-    const match = String(value || "").trim().match(/^([A-Za-z]+)\\s+(\\d{4})$/);
+    const match = String(value || "").trim().match(/^([A-Za-z]+)\s+(\d{4})$/);
     if (!match) return String(value || "").trim();
     const month = MONTH_ABBREVIATIONS.find(item => item.toLowerCase() === match[1].slice(0, 3).toLowerCase());
     return month ? month + " " + match[2] : String(value).trim();
