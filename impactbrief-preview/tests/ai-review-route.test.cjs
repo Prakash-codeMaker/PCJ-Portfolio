@@ -3,13 +3,22 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-let POST, GET;
+let POST, GET, fetchHandler;
 test("load the Vercel AI review function", async () => {
   const route = await import("../api/ai-review.mjs");
   POST = route.POST;
   GET = route.GET;
+  fetchHandler = route.default.fetch;
+  assert.equal(typeof fetchHandler, "function");
   assert.equal(typeof POST, "function");
   assert.equal(typeof GET, "function");
+});
+
+test("Vercel Web handler routes a health request through its default fetch export", async () => {
+  const response = await fetchHandler(new Request("https://impactbrief.example/api/ai-review", { method: "GET" }));
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.feature, "ImpactBrief evidence review");
 });
 
 test("AI review health endpoint reports availability without contacting a model", async () => {
