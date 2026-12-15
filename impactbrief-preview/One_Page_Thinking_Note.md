@@ -12,7 +12,7 @@ ImpactBrief brings together a fictional programme register, field journal, data-
 ## Important design decisions
 - **Evidence before claims:** delivery rate is held sessions divided by planned sessions; centre attendance is labelled as a simple mean; reach is centre-reported entries, not unique participants.
 - **Source-linked context:** each field observation retains its note ID and is shown beside a matching centre record when the centre name and reporting period match. The report states how many notes and centres are represented and how many notes have an exact register match.
-- **Practical spreadsheet ingestion:** supports CSV and Excel workbook formats (.xlsx, .xls, .xlsm and .xlsb), with worksheet selection, header-row choice, editable column mapping and a validation preview. Files are parsed locally and limited to 5 MB.
+- **Practical spreadsheet ingestion:** supports CSV and Excel workbook formats (.xlsx, .xls, .xlsm and .xlsb), with worksheet selection, header-row choice, editable column mapping and a validation preview. A downloadable fictional workbook demonstrates a Read Me tab and a register with a non-first-row header. Files are parsed locally and limited to 5 MB.
 - **Honest synthesis:** note themes use transparent keyword and category matching. They are an organising aid—not an LLM judgement, a verified finding, or proof of prevalence or impact.
 - **No invented outcomes:** there is no matched baseline/follow-up assessment dataset, so the prototype does not calculate learning gain or claim causal impact.
 - **Human accountability and low cost:** the prototype uses fictional data, local browser storage and no paid APIs. Staff can inspect the source notes and must review the report before sharing.
