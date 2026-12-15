@@ -277,6 +277,116 @@
     return signals;
   }
 
+  const FIELD_NOTE_THEMES = [
+    {
+      id: "delivery-access",
+      label: "Delivery & access",
+      category: "Programme delivery",
+      terms: ["cancelled", "canceled", "venue", "room", "unavailable", "rescheduled", "reschedule", "transport", "weather", "disruption", "schedule", "session moved"]
+    },
+    {
+      id: "data-completeness",
+      label: "Data completeness & quality",
+      category: "Data quality",
+      terms: ["missing", "incomplete", "not recorded", "duplicate", "mismatch", "unmatched", "baseline", "follow-up", "assessment", "register", "spreadsheet", "source reference"]
+    },
+    {
+      id: "learning-evidence",
+      label: "Learning observations",
+      category: "Learning observation",
+      terms: ["reading", "learning", "comprehension", "progress", "literacy", "score", "assessment", "skill"]
+    },
+    {
+      id: "participation",
+      label: "Participation & attendance",
+      category: "Participation",
+      terms: ["attendance", "absent", "absence", "turnout", "participation", "participant", "enrolment", "enrollment"]
+    },
+    {
+      id: "safeguarding-inclusion",
+      label: "Safeguarding & inclusion",
+      category: "Safeguarding / concern",
+      terms: ["safeguarding", "safety", "unsafe", "harm", "protection", "bullying", "disability", "barrier", "discrimination", "concern"]
+    }
+  ];
+
+  const MONTH_ABBREVIATIONS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+  function normalizeReportingPeriod(value) {
+    const match = String(value || "").trim().match(/^([A-Za-z]+)\\s+(\\d{4})$/);
+    if (!match) return String(value || "").trim();
+    const month = MONTH_ABBREVIATIONS.find(item => item.toLowerCase() === match[1].slice(0, 3).toLowerCase());
+    return month ? month + " " + match[2] : String(value).trim();
+  }
+
+  function synthesizeFieldNotes(notes, records, period) {
+    const sourceNotes = Array.isArray(notes) ? notes : [];
+    const sourceRecords = Array.isArray(records) ? records : [];
+    const selectedPeriod = normalizeReportingPeriod(period);
+    const selectedNotes = sourceNotes.filter(note => {
+      if (selectedPeriod === "All periods") return true;
+      if (!isValidDate(String(note.date || ""))) return false;
+      const date = new Date(note.date + "T00:00:00Z");
+      return MONTH_ABBREVIATIONS[date.getUTCMonth()] + " " + date.getUTCFullYear() === selectedPeriod;
+    });
+
+    const grouped = new Map();
+    selectedNotes.forEach(note => {
+      const text = (String(note.text || "") + " " + String(note.category || "")).toLowerCase();
+      let best = null;
+      FIELD_NOTE_THEMES.forEach(theme => {
+        let score = theme.category === note.category ? 3 : 0;
+        theme.terms.forEach(term => {
+          if (text.includes(term)) score += 1;
+        });
+        if (score > 0 && (!best || score > best.score)) best = { theme, score };
+      });
+
+      const theme = best ? best.theme : {
+        id: "other-observations",
+        label: "Other observations",
+        category: null,
+        terms: []
+      };
+      if (!grouped.has(theme.id)) grouped.set(theme.id, { id: theme.id, label: theme.label, notes: [] });
+
+      const relatedRecords = sourceRecords.filter(record =>
+        String(record.centre || "").trim().toLowerCase() === String(note.centre || "").trim().toLowerCase() &&
+        (selectedPeriod === "All periods" || normalizeReportingPeriod(record.period) === selectedPeriod)
+      );
+      grouped.get(theme.id).notes.push({
+        id: String(note.id || ""),
+        centre: String(note.centre || ""),
+        date: String(note.date || ""),
+        category: String(note.category || ""),
+        text: String(note.text || ""),
+        registerRecords: relatedRecords.map(record => ({
+          id: String(record.id || ""),
+          period: String(record.period || ""),
+          planned: record.planned,
+          held: record.held,
+          reach: record.reach,
+          attendance: record.attendance,
+          source: String(record.source || "")
+        }))
+      });
+    });
+
+    const themes = Array.from(grouped.values()).map(theme => ({
+      id: theme.id,
+      label: theme.label,
+      noteCount: theme.notes.length,
+      notes: theme.notes
+    })).sort((a, b) => b.noteCount - a.noteCount || a.label.localeCompare(b.label));
+
+    return {
+      period: selectedPeriod,
+      noteCount: selectedNotes.length,
+      themes,
+      method: "Keyword-assisted grouping with category hints. This is an organising aid, not an AI judgement or verified finding."
+    };
+  }
+
   function validateWorkspace(input) {
     const errors = [];
     if (!isPlainObject(input)) return { ok: false, errors: ["Backup must contain a JSON object."], workspace: null };
@@ -388,6 +498,7 @@
     validateRecord,
     aggregateRecords,
     deriveSignals,
+    synthesizeFieldNotes,
     validateWorkspace,
     isValidDate
   };
