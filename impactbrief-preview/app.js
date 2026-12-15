@@ -6,11 +6,17 @@ const seed={records:[
 {id:"REG-003",centre:"Warje Community Library",period:"Nov 2026",planned:16,held:14,reach:58,attendance:79,source:"CSV-READ-03"}],
 notes:[
 {id:"NOTE-001",centre:"Hadapsar Reading Club",category:"Programme delivery",date:"2026-11-22",text:"Two sessions were cancelled because the community room was unavailable. The team is checking an alternate space."},
-{id:"NOTE-002",centre:"Katraj Learning Circle",category:"Data quality",date:"2026-11-26",text:"Follow-up reading assessments are missing for part of the cohort. Do not infer learning improvement until records are reconciled."}],
+{id:"NOTE-002",centre:"Katraj Learning Circle",category:"Data quality",date:"2026-11-26",text:"Follow-up reading assessments are missing for part of the cohort. Do not infer learning improvement until records are reconciled."},
+{id:"NOTE-003",centre:"Aundh Community Reading Hub",category:"Programme delivery",date:"2026-12-08",text:"The December register records 11 of 12 planned sessions delivered. The field coordinator reports that room access was unavailable for one scheduled session; a replacement session has not yet been confirmed."},
+{id:"NOTE-004",centre:"Pashan Reading Group",category:"Data quality",date:"2026-12-10",text:"Follow-up reading assessments are missing for part of the December cohort. Baseline and follow-up results have not been paired; no learning improvement should be inferred until records are reconciled."},
+{id:"NOTE-005",centre:"Yerwada Community Library",category:"Data quality",date:"2026-12-12",text:"The field team mentioned a newly active reading group at Yerwada, but no December centre-period register row has been supplied. Confirm whether it belongs in this reporting period before adding reach."}],
 tasks:[
 {id:"ACT-001",title:"Confirm whether missed Hadapsar sessions were rescheduled",owner:"Programme manager",due:"2026-12-18",done:false,source:"NOTE-001"},
 {id:"ACT-002",title:"Reconcile missing follow-up assessment records",owner:"Learning lead",due:"2026-12-20",done:false,source:"NOTE-002"},
-{id:"ACT-003",title:"Agree a weekly source-reference format with centre teams",owner:"Centre coordinators",due:"2026-12-22",done:true,source:"DATA-QUALITY"}]};
+{id:"ACT-003",title:"Agree a weekly source-reference format with centre teams",owner:"Centre coordinators",due:"2026-12-22",done:true,source:"DATA-QUALITY"},
+{id:"ACT-004",title:"Confirm whether the Aundh session was rescheduled",owner:"Programme manager",due:"2026-12-18",done:false,source:"NOTE-003"},
+{id:"ACT-005",title:"Reconcile December reading assessment records",owner:"Learning lead",due:"2026-12-20",done:false,source:"NOTE-004"},
+{id:"ACT-006",title:"Request and verify the Yerwada December register",owner:"Centre coordinator",due:"2026-12-19",done:false,source:"NOTE-005"}]};
 let state=load(),reviewed=false,pending=[],period="Nov 2026",importSession=null;
 function load(){
   try {
@@ -73,21 +79,53 @@ $("portfolio").innerHTML=t.rs.map(r=>'<tr><td class="primary-text">'+esc(r.centr
 $("latestNotes").innerHTML=state.notes.slice(0,2).map(n=>'<div class="signal"><div class="signal-icon green">'+ico("file")+'</div><div class="signal-copy"><b>'+esc(n.centre)+'</b><p>'+esc(n.text)+'</p><div class="signal-meta">'+n.id+' · '+n.date+'</div></div></div>').join("")||'<div class="empty">No field notes yet.</div>';
 $("pipeline").innerHTML=[["db","Capture","Registers + field notes"],["check","Validate","Quality checks"],["clock","Interpret","Signals + questions"],["file","Communicate","Evidence-led brief"],["check","Follow through","Owned actions"]].map(x=>'<div class="step"><div class="step-icon">'+ico(x[0])+'</div><b>'+x[1]+'</b><small>'+x[2]+'</small></div>').join("")}
 function fieldSynthesis(){return ImpactBriefCore.synthesizeFieldNotes(state.notes,state.records,period)}
+function evidenceGuidance(note){
+  const text=String(note.text||"").toLowerCase();
+  if(!note.registerRecords.length){
+    return {
+      supported:"A field observation exists, but no centre-period register row matched it. Keep it visible as context; do not include it in register totals.",
+      next:"Confirm the centre name, reporting period and source register before aggregating reach or delivery."
+    };
+  }
+  if(/missing|incomplete|assessment|baseline|follow-up/.test(text)){
+    return {
+      supported:"The note reports an assessment-record gap. A register match confirms context only; it does not establish a reading outcome or learning gain.",
+      next:"Reconcile baseline and follow-up records for the same cohort before calculating any change."
+    };
+  }
+  if(/cancelled|canceled|unavailable|venue|reschedul|disruption/.test(text)){
+    const record=note.registerRecords[0];
+    return {
+      supported:"The register reports "+record.held+" of "+record.planned+" sessions held, and the note describes a delivery constraint. The available data does not confirm whether a make-up session occurred.",
+      next:"Ask the centre whether the missed session was rescheduled, then update the register with a source reference."
+    };
+  }
+  return {
+    supported:"A centre-period register row is linked to this observation. The link supplies context, but does not independently verify the observation.",
+    next:"Open the original note and register source with the centre team before using this as a finding."
+  };
+}
 function renderFieldSynthesis(){
   const result=fieldSynthesis();
   $("fieldSynthesisCount").textContent=result.noteCount+" FIELD NOTE"+(result.noteCount===1?"":"S");
+  const notes=result.themes.flatMap(theme=>theme.notes);
+  const linked=notes.filter(note=>note.registerRecords.length>0);
+  const unmatched=notes.filter(note=>note.registerRecords.length===0);
+  const coverage='<div class="evidence-coverage"><div><span>Register-linked notes</span><b>'+linked.length+' / '+notes.length+'</b></div><div><span>Unmatched notes</span><b>'+unmatched.length+'</b></div><div><span>Matching rule</span><b>Exact centre + period</b></div></div>';
   if(!result.themes.length){
-    $("fieldSynthesisContent").innerHTML='<div class="empty">No field notes match this reporting period yet. Add a note in the Field notes section to build an evidence summary.</div>';
+    $("fieldSynthesisContent").innerHTML=coverage+'<div class="empty">No field notes match this reporting period yet. Add a note in the Field notes section to build an evidence summary.</div>';
     return;
   }
-  $("fieldSynthesisContent").innerHTML=result.themes.map(theme=>{
+  $("fieldSynthesisContent").innerHTML=coverage+result.themes.map(theme=>{
     const noteRows=theme.notes.map(note=>{
       const register=note.registerRecords.length
-        ? note.registerRecords.map(record=>'<div class="theme-register"><b>Related register</b><span>'+esc(record.id)+' · '+record.held+'/'+record.planned+' sessions · '+record.attendance+'% attendance · '+esc(record.source)+'</span></div>').join("")
-        : '<div class="theme-register"><b>Related register</b><span>No centre-period record matched this note by centre name.</span></div>';
-      return '<article class="theme-note"><div class="theme-note-meta"><b>'+esc(note.centre)+'</b><span>'+esc(note.date)+' · '+esc(note.id)+'</span></div><p>'+esc(note.text)+'</p>'+register+'<button class="btn" onclick="createActionFromNote(\''+esc(note.id)+'\')">Create follow-up ↗</button></article>';
+        ? note.registerRecords.map(record=>'<div class="theme-register"><b>Related register</b><span>'+esc(record.id)+' · '+esc(record.held)+'/'+esc(record.planned)+' sessions · '+esc(record.attendance)+'% attendance · '+esc(record.source)+'</span></div>').join("")
+        : '<div class="theme-register"><b>Related register</b><span>No centre-period record matched this note by exact centre name.</span></div>';
+      const guidance=evidenceGuidance(note);
+      const guidanceHtml='<div class="evidence-guidance"><div><b>What this supports</b><p>'+esc(guidance.supported)+'</p></div><div><b>Next verification step</b><p>'+esc(guidance.next)+'</p></div></div>';
+      return '<article class="theme-note"><div class="theme-note-meta"><b>'+esc(note.centre)+'</b><span>'+esc(note.date)+' · '+esc(note.id)+'</span></div><p>'+esc(note.text)+'</p>'+register+guidanceHtml+'<button class="btn" onclick="createActionFromNote(&#39;'+esc(note.id)+'&#39;)">Create follow-up ↗</button></article>';
     }).join("");
-    return '<section class="theme-group"><div class="theme-group-head"><div><b>'+esc(theme.label)+'</b><span>'+theme.noteCount+' source note'+(theme.noteCount===1?"":"s")+'</span></div><span class="chip">REVIEW THE SOURCES</span></div><p class="theme-explainer">These entries were grouped using note text and category keywords. This is an organising aid, not proof that the issue is widespread or independently verified.</p>'+noteRows+'</section>';
+    return '<section class="theme-group"><div class="theme-group-head"><div><b>'+esc(theme.label)+'</b><span>'+theme.noteCount+' source note'+(theme.noteCount===1?"":"s")+'</span></div><span class="chip">REVIEW THE SOURCES</span></div><p class="theme-explainer">Themes are grouped by a transparent keyword/category dictionary. Review each original source; grouping is not an AI judgement, verification or measure of prevalence.</p>'+noteRows+'</section>';
   }).join("");
 }
 function createActionFromNote(noteId){
@@ -114,10 +152,16 @@ function report(){
       const register=note.registerRecords.length
         ? '<p class="mono">RELATED REGISTER: '+note.registerRecords.map(record=>esc(record.id)+' ('+record.held+'/'+record.planned+' sessions; '+record.attendance+'% attendance; '+esc(record.source)+')').join("; ")+'</p>'
         : '<p class="mono">NO MATCHING CENTRE-PERIOD REGISTER ROW</p>';
-      return '<div class="report-observation"><div class="evidence"><span>'+esc(note.centre)+' · '+esc(note.id)+' · '+esc(note.date)+'</span><b>'+esc(note.category)+'</b></div><p>'+esc(note.text)+'</p>'+register+'</div>';
+      const guidance=evidenceGuidance(note);
+      const guidanceHtml='<div class="evidence-guidance"><div><b>What this supports</b><p>'+esc(guidance.supported)+'</p></div><div><b>Next verification step</b><p>'+esc(guidance.next)+'</p></div></div>';
+      return '<div class="report-observation"><div class="evidence"><span>'+esc(note.centre)+' · '+esc(note.id)+' · '+esc(note.date)+'</span><b>'+esc(note.category)+'</b></div><p>'+esc(note.text)+'</p>'+register+guidanceHtml+'</div>';
     }).join("");
     return '<div class="report-theme"><h4>'+esc(theme.label)+' · '+theme.noteCount+' note'+(theme.noteCount===1?"":"s")+' · '+themeCentres+' centre'+(themeCentres===1?"":"s")+' · '+matched+'/'+theme.noteCount+' register-linked</h4>'+notes+'</div>';
   }).join(""):'<p>No field notes are available for this reporting period.</p>';
+  const unmatchedNotes=allThemeNotes.filter(note=>note.registerRecords.length===0);
+  const unmatchedSummary=unmatchedNotes.length
+    ? '<p class="mono">UNMATCHED NOTE IDS: '+unmatchedNotes.map(note=>esc(note.id)).join(", ")+'</p>'
+    : '<p class="mono">No unmatched field notes for this reporting period.</p>';
   const followUps=ss.length?'<ul>'+ss.map(signal=>'<li><b>'+esc(signal.title)+':</b> '+esc(signal.text)+' <span class="mono">['+esc(signal.source)+']</span></li>').join("")+'</ul>':'<p>No configured rule-based flags were triggered. This does not prove data completeness.</p>';
   $("paper").innerHTML=
     '<div class="paper-brand"><div><b>impactbrief / MONTHLY PROGRAMME UPDATE</b><br><small>COMMUNITY READING PROGRAMME</small></div><small style="text-align:right">SAMPLE REPORT · '+esc(period.toUpperCase())+'<br>GENERATED LOCALLY</small></div>'+
@@ -125,7 +169,7 @@ function report(){
     '<p class="paper-lede">A working summary of the sample figures and field notes for your monthly check-in. Confirm anything unclear with the centre team before sharing. The figures are fictional.</p>'+
     '<div class="paper-stats"><div class="paper-stat"><b>'+t.reach+'</b><span>Centre-reported reach entries</span></div><div class="paper-stat"><b>'+t.held+' / '+t.planned+'</b><span>Sessions held / planned</span></div><div class="paper-stat"><b>'+Math.round(t.avg)+'%</b><span>Simple mean attendance</span></div></div>'+
     '<div class="paper-section"><h3>01 / Delivery and participation</h3><p>The register contains '+t.held+' completed sessions against '+t.planned+' planned sessions across '+t.rs.length+' centre records, a delivery rate of '+Math.round(t.delivery)+'%. It also contains '+t.reach+' centre-reported reach entries. These entries are not deduplicated and should not be described as unique participants.</p></div>'+
-    '<div class="paper-section"><h3>02 / Themes in field notes</h3><p>'+esc(synthesis.noteCount)+' field note(s) are grouped by their recorded category and text keywords across '+centreCount+' centre(s). Exact centre-name matching linked '+linkedNoteCount+' of '+synthesis.noteCount+' note(s) to a register record for this reporting period; unmatched notes remain visible as an evidence gap. This is an organising aid, not an AI judgement, verification or a measure of prevalence or impact.</p>'+noteThemes+'</div>'+
+    '<div class="paper-section"><h3>02 / Themes in field notes</h3><p>'+esc(synthesis.noteCount)+' field note(s) are grouped by their recorded category and text keywords across '+centreCount+' centre(s). Exact centre-name and period matching linked '+linkedNoteCount+' of '+synthesis.noteCount+' note(s) to register records. Unmatched notes remain visible; they are not folded into register totals. This is an organising aid, not an AI judgement, verification or a measure of prevalence or impact.</p><div class="report-coverage"><b>Evidence-linkage check</b><span>'+linkedNoteCount+' / '+synthesis.noteCount+' notes linked · '+unmatchedNotes.length+' unmatched</span>'+unmatchedSummary+'</div>'+noteThemes+'</div>'+
     '<div class="paper-section"><h3>03 / What needs follow-up</h3>'+followUps+'</div>'+
     '<div class="paper-section"><h3>04 / Outcome evidence and limitations</h3><p>No matched baseline and follow-up assessment dataset is included in this demonstration. No learning gain, causal effect or programme impact estimate is calculated. Attendance and reach are implementation measures, not proof of improved reading ability.</p></div>'+
     '<div class="paper-section"><h3>05 / Evidence register</h3>'+t.rs.map(r=>'<div class="evidence"><span>'+esc(r.centre)+' · '+esc(r.id)+'</span><b class="mono">'+esc(r.source)+'</b></div>').join("")+state.notes.filter(n=>visibleNoteIds.has(n.id)).map(n=>'<div class="evidence"><span>'+esc(n.centre)+' · '+esc(n.id)+'</span><b class="mono">FIELD NOTE</b></div>').join("")+'</div>'+
@@ -340,7 +384,7 @@ function confirmImport(){
   $("preview").style.display="none";$("preview").innerHTML="";
   $("importSetup").style.display="none";$("importSetup").innerHTML="";
   $("csv").value="";
-  invalidate();all();toast(count+" records imported from the selected sheet.");
+  invalidate();all();toast(count+" records imported. Select the matching month above to review linked field notes.");
 }
 function cancelImport(){
   pending=[];importSession=null;
@@ -360,7 +404,9 @@ function sampleXLSX(){
     ["Choose the Monthly Register worksheet when importing programme records."],
     ["The register headers are on row 2 to demonstrate header-row detection."],
     ["Attendance examples include both a percentage string and a decimal ratio."],
-    ["No personal or participant-level information is included."]
+    ["After import, select December 2026 in the top reporting-period filter."],
+    ["Three December field notes are already in the fictional workspace: two match these centre names; one is deliberately unmatched."],
+    ["All names and figures are fictional. No personal or participant-level information is included."]
   ]);
   const register=window.XLSX.utils.aoa_to_sheet([
     ["COMMUNITY READING PROGRAMME — MONTHLY REGISTER"],
@@ -399,7 +445,7 @@ function openCmd(){$("commandBack").classList.add("open");$("commandInput").valu
 const pages=[["Overview","overview"],["Review points","signals"],["Centre records","data"],["Field notes","journal"],["Reports","reports"],["Actions","actions"],["How it works","workflow"],["Trust & methodology","method"]];
 function cmdRender(){let q=$("commandInput").value.toLowerCase();$("commandList").innerHTML=pages.filter(x=>x[0].toLowerCase().includes(q)).map(x=>'<button onclick="go(&#39;'+x[1]+'&#39;);closeCmd()">↗ &nbsp; '+x[0]+'</button>').join("")||'<p style="font-size:10px;color:#888;padding:8px">No matching page.</p>'}
 $("searchOpen").onclick=openCmd;$("commandInput").oninput=cmdRender;$("commandBack").onclick=e=>{if(e.target===$("commandBack"))closeCmd()};document.addEventListener("keydown",e=>{if(e.key==="/"&&!["INPUT","TEXTAREA"].includes(document.activeElement.tagName)){e.preventDefault();openCmd()}if(e.key==="Escape"){closeCmd();closeModal()}});
-$("period").onchange=e=>{period=e.target.value==="All periods"?"All periods":"Nov 2026";overview();renderSignals();report()};
+$("period").onchange=e=>{period=e.target.value==="All periods"?"All periods":e.target.value;overview();renderSignals();report()};
 $("recordSearch").oninput=renderData;$("taskFilter").onchange=renderActions;$("csv").onchange=e=>{if(e.target.files[0])handleImportFile(e.target.files[0])};
 $("restore").onchange=e=>{let f=e.target.files[0];if(!f)return;let rd=new FileReader();rd.onload=()=>{try{let x=JSON.parse(rd.result),s=x.state||x;if(!Array.isArray(s.records)||!Array.isArray(s.notes)||!Array.isArray(s.tasks))throw Error("Backup structure not recognised.");state=s;save();invalidate();all();toast("Workspace restored.")}catch(err){toast("Restore failed: "+err.message)}e.target.value=""};rd.readAsText(f)};
 $("drop").ondragover=e=>{e.preventDefault();$("drop").classList.add("drag")};$("drop").ondragleave=()=> $("drop").classList.remove("drag");$("drop").ondrop=e=>{e.preventDefault();$("drop").classList.remove("drag");const file=e.dataTransfer.files[0];if(file)handleImportFile(file);else toast("Choose a CSV or Excel workbook.")};
