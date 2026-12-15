@@ -351,6 +351,29 @@ function cancelImport(){
 
 function download(name,data,type){let blob=new Blob([data],{type:type||"text/plain"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),900)}
 function sampleCSV(){download("impactbrief-sample.csv","centre,period,sessions_planned,sessions_held,reach_entries,attendance,source\nDemo Centre,Nov 2026,10,9,30,78,SAMPLE-01","text/csv")}
+function sampleXLSX(){
+  if(!window.XLSX||!window.XLSX.utils){toast("Excel support is not available. Reload with an internet connection and try again.");return}
+  const workbook=window.XLSX.utils.book_new();
+  const guide=window.XLSX.utils.aoa_to_sheet([
+    ["IMPACTBRIEF — SAMPLE WORKBOOK"],
+    ["All figures and centre names in this workbook are fictional."],
+    ["Choose the Monthly Register worksheet when importing programme records."],
+    ["The register headers are on row 2 to demonstrate header-row detection."],
+    ["Attendance examples include both a percentage string and a decimal ratio."],
+    ["No personal or participant-level information is included."]
+  ]);
+  const register=window.XLSX.utils.aoa_to_sheet([
+    ["COMMUNITY READING PROGRAMME — MONTHLY REGISTER"],
+    ["Centre Name","Reporting Month","Planned Sessions","Sessions Delivered","Reach Entries","Attendance %","Source Reference"],
+    ["Aundh Community Reading Hub","December 2026",12,11,38,"86%","SAMPLE-AUNDH-DEC"],
+    ["Pashan Reading Group","2026-12-01",10,9,31,0.8,"SAMPLE-PASHAN-DEC"]
+  ]);
+  window.XLSX.utils.book_append_sheet(workbook,guide,"Read Me");
+  window.XLSX.utils.book_append_sheet(workbook,register,"Monthly Register");
+  const bytes=window.XLSX.write(workbook,{bookType:"xlsx",type:"array"});
+  download("impactbrief-sample-workbook.xlsx",bytes,"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+  toast("Fictional Excel sample workbook downloaded.");
+}
 function downloadReport(){report();download("impactbrief-report.html",'<!doctype html><meta charset="utf-8"><body style="font:14px Arial;max-width:850px;margin:32px auto;padding:20px">'+$("paper").innerHTML+"</body>","text/html");toast("Report downloaded.")}
 function exportWorkspace(){ download("impactbrief-backup.json", JSON.stringify({ version: 5, state }, null, 2), "application/json"); }
 function resetDemo(){
