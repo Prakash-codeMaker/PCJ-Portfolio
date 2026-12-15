@@ -25,6 +25,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - name: Install server-side AI dependencies
+        working-directory: impactbrief-preview
+        run: npm install --no-audit --no-fund
       - name: Run core unit tests
         run: node --test impactbrief-preview/tests/*.test.cjs
       - name: Verify browser scripts compile
