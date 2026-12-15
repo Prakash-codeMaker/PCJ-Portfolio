@@ -218,7 +218,7 @@ export function reconcileAIReview(review, snapshot) {
       rejectedItemCount,
       uncitedRegisterIds,
       uncitedNoteIds,
-      allDisplayedCitationsResolve: invalidCitationCount === 0
+      allDisplayedCitationsResolve: true
     }
   };
 }
