@@ -61,7 +61,11 @@ The two imported rows represent 22 planned sessions, 20 sessions held, 69 centre
 
 AI assistance helped frame the problem, design the information architecture, implement and review the prototype, and iterate on the interface. The application itself does **not** call a live AI model. The app uses deterministic checks, keyword/category grouping and template-based evidence prompts so programme staff can inspect how a flag or prompt was produced. This is an intentional no-paid-API, privacy-conscious baseline for the assignment.
 
-A future AI drafting layer should:
+### Optional AI drafting handoff
+
+The Reports page includes **Prepare AI draft prompt**. It creates a local text file for an optional manual handoff to an AI assistant. The file contains the selected reporting period, register figures and source IDs, note IDs, linked register references, unmatched note IDs, evidence boundaries and a constrained drafting brief. The app does not upload the file, call a model or send data automatically. Only use fictional or appropriately de-identified content in an external AI tool, and review every statement against the original sources.
+
+A future integrated AI drafting layer should:
 - accept only selected, de-identified evidence records;
 - attach source IDs to every draft statement;
 - distinguish observation, register fact, inference and missing evidence;
