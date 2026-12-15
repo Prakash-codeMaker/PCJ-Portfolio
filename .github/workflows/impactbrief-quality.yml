@@ -33,20 +33,13 @@ jobs:
       - name: Verify browser scripts compile
         run: node --check impactbrief-preview/core.js && node --check impactbrief-preview/app.js && node --check impactbrief-preview/evidence-utils.mjs && node --check impactbrief-preview/api/ai-review.mjs
       - name: One-off production AI smoke test with fictional evidence
-        if: github.event.head_commit.message == 'Run one-off ImpactBrief live AI smoke test'
+        if: github.event.head_commit.message == 'Run one-off ImpactBrief live AI smoke test (retry)'
         env:
           REVIEW_URL: https://impactbrief-round2.vercel.app/api/ai-review
         run: |
           set -euo pipefail
           response_file="$(mktemp)"
-          status="$(curl --silent --show-error --max-time 20 --output "$response_file" --write-out '%{http_code}' --request POST "$REVIEW_URL" \\
-            --header 'Origin: https://impactbrief-round2.vercel.app' \\
-            --header 'Sec-Fetch-Site: same-origin' \\
-            --header 'Content-Type: application/json' \\
-            --data-binary @- <<'PAYLOAD'
-          {"period":"Dec 2026","records":[{"id":"REG-DEMO-001","centre":"Demo North Test","period":"Dec 2026","planned":10,"held":8,"reach":20,"attendance":80,"source":"DEMO-REGISTER-001"}],"notes":[{"id":"NOTE-DEMO-001","centre":"Demo North Test","date":"2026-12-15","category":"Delivery verification","text":"Demo verification note: coordinator says all 10 planned sessions were held and 30 people were reached; verify this against the register before reporting."}]}
-          PAYLOAD
-          )"
+          status="$(curl --silent --show-error --max-time 20 --output "$response_file" --write-out '%{http_code}' --request POST "$REVIEW_URL" --header 'Origin: https://impactbrief-round2.vercel.app' --header 'Sec-Fetch-Site: same-origin' --header 'Content-Type: application/json' --data '{"period":"Dec 2026","records":[{"id":"REG-DEMO-001","centre":"Demo North Test","period":"Dec 2026","planned":10,"held":8,"reach":20,"attendance":80,"source":"DEMO-REGISTER-001"}],"notes":[{"id":"NOTE-DEMO-001","centre":"Demo North Test","date":"2026-12-15","category":"Delivery verification","text":"Demo verification note: coordinator says all 10 planned sessions were held and 30 people were reached; verify this against the register before reporting."}]}')"
           echo "HTTP_STATUS=$status"
           cat "$response_file"
           STATUS="$status" RESPONSE_FILE="$response_file" node <<'NODE'
