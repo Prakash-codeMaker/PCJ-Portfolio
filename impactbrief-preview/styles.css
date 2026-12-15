@@ -537,3 +537,66 @@ input,select,textarea{max-width:100%}
 @media print{
   .evidence-coverage,.evidence-guidance,.report-coverage{break-inside:avoid}
 }
+
+
+/* Live AI evidence review */
+.ai-review-panel{margin:12px 0 14px;padding:15px;border:1px solid #dfe8dc;background:#fbfdf9}
+.ai-review-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.ai-review-head .panel-title{margin-top:3px}
+.ai-live-badge{white-space:nowrap;background:#edf5e8;color:#58734d;border-color:#dce9d5}
+.ai-review-intro{margin:10px 0;color:#6f7e73;font-size:10px;line-height:1.7}
+.ai-consent-line{display:flex;align-items:flex-start;gap:9px;padding:10px 11px;border:1px solid #e5e9df;border-radius:8px;background:#fff;color:#5f6f63;font-size:10px;line-height:1.6;cursor:pointer}
+.ai-consent-line input{flex:0 0 auto;margin:2px 0 0;accent-color:#6e9157}
+.ai-review-controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:11px}
+.ai-review-controls button:disabled{opacity:.55;cursor:not-allowed}
+.ai-security-note{margin-top:9px;color:#89948a;font-size:9px;line-height:1.65}
+.ai-review-status{margin-top:11px;padding:9px 10px;border-radius:8px;background:#f2f6ef;color:#5f745f;font-size:9px;line-height:1.6}
+.ai-review-status:empty{display:none}
+.ai-review-results{margin-top:12px}
+.ai-review-results:empty{display:none}
+.ai-review-results-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-bottom:9px;border-bottom:1px solid var(--line)}
+.ai-review-results-head b{font-size:11px;color:#3d5644}
+.ai-review-results-head span{font-size:8px;color:#8a968d}
+.ai-review-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+.ai-review-metric{padding:9px 10px;border:1px solid #e7ece4;border-radius:8px;background:#fff;min-width:0}
+.ai-review-metric span{display:block;font-size:8px;color:#87938a;font-weight:700}
+.ai-review-metric b{display:block;margin-top:4px;font-size:13px;color:#405747;overflow-wrap:anywhere}
+.ai-review-section{margin-top:13px}
+.ai-review-section>h4{margin:0 0 8px;font-size:10px;color:#405747}
+.ai-review-section>p,.ai-review-section>ul{font-size:9px;color:#65756a;line-height:1.7}
+.ai-review-section>ul{margin:5px 0;padding-left:18px}
+.ai-review-item,.ai-finding{margin:7px 0;padding:10px 11px;border:1px solid #e6ece4;border-radius:8px;background:#fff}
+.ai-review-item>p,.ai-finding>p{margin:6px 0;color:#617166;font-size:9px;line-height:1.65;overflow-wrap:anywhere}
+.ai-item-meta{font-size:8px;color:#78867c;font-weight:800;text-transform:uppercase;letter-spacing:.04em}
+.ai-citations{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+.ai-citation{display:inline-block;padding:3px 6px;border:1px solid #dfe9d8;border-radius:5px;background:#f5f9f1;color:#55704d;font:700 8px ui-monospace,monospace}
+.ai-finding-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ai-finding-head>b{font-size:10px;color:#485b4d}
+.ai-severity{padding:3px 6px;border-radius:5px;font-size:8px;font-weight:800;text-transform:uppercase;white-space:nowrap}
+.ai-severity.critical,.ai-severity.high{background:#fbefea;color:#a35b43}
+.ai-severity.medium{background:#fbf4e5;color:#98763d}
+.ai-severity.low{background:#eef3eb;color:#657a5c}
+.ai-verification{margin-top:8px;padding:8px 9px;border-left:2px solid #b4ce9b;background:#f7faf4}
+.ai-verification>b{font-size:8px;color:#5b7651;text-transform:uppercase}
+.ai-verification>p{margin:4px 0 0;font-size:9px;color:#617166;line-height:1.55}
+.ai-owner-action{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:7px 0;padding:10px 11px;border:1px solid #e6ece4;border-radius:8px;background:#fff}
+.ai-owner-action>div{min-width:0}
+.ai-owner-action b{font-size:9px;color:#425746}
+.ai-owner-action p{margin:4px 0;color:#78867c;font-size:8px;line-height:1.55}
+.ai-owner-action .btn{flex:0 0 auto;min-height:29px;padding:5px 9px;font-size:8px}
+.ai-review-empty{padding:9px 10px;border:1px dashed #dfe7dc;border-radius:7px;color:#829087;font-size:9px;line-height:1.6}
+.ai-audit-strip{display:grid;gap:4px;margin-top:12px;padding:9px 10px;border:1px solid #e2e9de;border-radius:8px;background:#f5f8f2}
+.ai-audit-strip>b{font-size:9px;color:#455d49}
+.ai-audit-strip>span{font-size:8px;color:#748276;line-height:1.5}
+.ai-review-method{margin-top:9px;color:#87938a;font-size:8px;line-height:1.6}
+@media(max-width:700px){
+  .ai-review-panel{padding:11px}
+  .ai-review-head{display:grid}
+  .ai-review-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ai-owner-action{align-items:flex-start;flex-direction:column}
+  .ai-owner-action .btn{align-self:flex-start}
+}
+@media print{
+  .ai-review-panel{display:none!important}
+  .paper-section .report-observation{break-inside:avoid}
+}
