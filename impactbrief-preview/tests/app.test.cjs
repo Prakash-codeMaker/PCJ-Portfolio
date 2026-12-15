@@ -108,9 +108,11 @@ function bootApplication() {
   return { sandbox, element, pages, navButtons, storage };
 }
 
-test("HTML references the separated stylesheet and scripts in dependency order", () => {
+test("HTML loads the local app after the pinned SheetJS browser parser", () => {
   assert.match(html, /href="\.\/styles\.css"/);
+  assert.ok(html.indexOf("xlsx-0.20.3/package/dist/xlsx.full.min.js") < html.indexOf('src="./core.js"'));
   assert.ok(html.indexOf('src="./core.js"') < html.indexOf('src="./app.js"'));
+  assert.match(html, /accept="[^"]*\.xlsx/);
   assert.match(html, /name="description"/);
 });
 
@@ -182,7 +184,9 @@ test("CSV import preview identifies invalid and duplicate rows before confirmati
     "Katraj Learning Circle,Nov 2026,10,10,15,85,SRC-DUP"
   ].join("\n");
 
-  sandbox.readCSV({ size: csv.length, content: csv });
+  sandbox.readCSV({ name: "centre-register.csv", size: csv.length, type: "text/csv", content: csv });
+  element("importDefaultPeriod").value = "Dec 2026";
+  sandbox.previewImportRows();
   const preview = element("preview").innerHTML;
   assert.match(preview, /1 row\(s\) ready to import/);
   assert.match(preview, /Sessions held cannot exceed sessions planned/);
@@ -194,6 +198,39 @@ test("CSV import preview identifies invalid and duplicate rows before confirmati
   assert.equal(storage.has("impactbrief_v5"), true);
 });
 
+
+test("spreadsheet column mapping can be corrected before preview and import", () => {
+  const { sandbox, element, storage } = bootApplication();
+  const rows = [
+    ["Centre", "Planned", "Held", "Reach", "Attendance", "Month"],
+    ["Aundh Learning Hub", 12, 11, 42, "86%", "2026-12"],
+    ["Baner Reading Circle", 10, 9, 31, 0.8, "December 2026"]
+  ];
+  sandbox.showImportSession(rows, {
+    fileName: "december-workbook.xlsx",
+    type: "Excel",
+    sheetName: "Monthly Register",
+    sheetNames: ["Monthly Register", "Other Sheet"]
+  });
+  assert.match(element("importSetup").innerHTML, /Worksheet/);
+  assert.match(element("importSetup").innerHTML, /Match columns to programme fields/);
+  element("importDefaultPeriod").value = "Nov 2026";
+  sandbox.onImportMappingChange("centre", "0");
+  sandbox.onImportMappingChange("planned", "1");
+  sandbox.onImportMappingChange("held", "2");
+  sandbox.onImportMappingChange("reach", "3");
+  sandbox.onImportMappingChange("attendance", "4");
+  sandbox.onImportMappingChange("period", "5");
+  sandbox.previewImportRows();
+  assert.match(element("preview").innerHTML, /2 row\(s\) ready to import/);
+  assert.match(element("preview").innerHTML, /Aundh Learning Hub/);
+  sandbox.confirmImport();
+
+  const saved = JSON.parse(storage.get("impactbrief_v5"));
+  assert.equal(saved.records.find(record => record.centre === "Aundh Learning Hub").period, "Dec 2026");
+  assert.equal(saved.records.find(record => record.centre === "Aundh Learning Hub").attendance, 86);
+  assert.equal(saved.records.find(record => record.centre === "Baner Reading Circle").attendance, 80);
+});
 
 test("manual centre, field-note and follow-up flows save and refresh the workspace", () => {
   const { sandbox, element, storage } = bootApplication();
