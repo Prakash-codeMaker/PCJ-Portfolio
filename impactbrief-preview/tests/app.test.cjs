@@ -36,8 +36,15 @@ class MockElement {
     this.dataset = {};
     this.checked = false;
     this.files = [];
+    this.listeners = {};
+    this.attributes = {};
   }
-  addEventListener() {}
+  addEventListener(type, handler) {
+    if (!this.listeners[type]) this.listeners[type] = [];
+    this.listeners[type].push(handler);
+  }
+  setAttribute(name, value) { this.attributes[name] = String(value); }
+  removeAttribute(name) { delete this.attributes[name]; }
   focus() {}
   click() {}
 }
@@ -57,7 +64,6 @@ function bootApplication() {
   const navButtons = pageNames.map(name => {
     const button = new MockElement("nav-" + name);
     button.dataset.page = name;
-    button.addEventListener = () => {};
     return button;
   });
 
@@ -67,7 +73,7 @@ function bootApplication() {
     getElementById: element,
     querySelectorAll(selector) {
       if (selector === ".page") return pages;
-      if (selector === ".nav button") return navButtons;
+      if (selector === ".nav button" || selector === ".nav button[data-page]") return navButtons;
       return [];
     },
     addEventListener() {},
@@ -113,6 +119,20 @@ test("every navigation destination has a corresponding page section", () => {
   for (const destination of destinations) {
     assert.match(html, new RegExp('id="page-' + destination + '"'));
   }
+});
+
+test("sidebar navigation buttons open the matching sections and expose the active page", () => {
+  const { element, pages, navButtons } = bootApplication();
+  const workflowButton = navButtons.find(button => button.dataset.page === "workflow");
+
+  assert.equal(workflowButton.listeners.click.length, 1);
+  workflowButton.listeners.click[0]();
+
+  assert.equal(pages.find(page => page.id === "page-workflow").classList.contains("active"), true);
+  assert.equal(pages.find(page => page.id === "page-overview").classList.contains("active"), false);
+  assert.equal(workflowButton.classList.contains("active"), true);
+  assert.equal(workflowButton.attributes["aria-current"], "page");
+  assert.equal(element("crumb").textContent, "WORKFLOW");
 });
 
 test("application boots, renders the overview and opens the report page", () => {
