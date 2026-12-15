@@ -143,3 +143,61 @@ test("CSV import preview identifies invalid and duplicate rows before confirmati
   assert.match(element("recordRows").innerHTML, /New Centre/);
   assert.equal(storage.has("impactbrief_v5"), true);
 });
+
+
+test("manual centre, field-note and follow-up flows save and refresh the workspace", () => {
+  const { sandbox, element, storage } = bootApplication();
+
+  sandbox.recordModal();
+  element("mCentre").value = "Mundhwa Community Reading Group";
+  element("mPeriod").value = "Dec 2026";
+  element("mSource").value = "REGISTER-DEC-04";
+  element("mPlanned").value = "12";
+  element("mHeld").value = "11";
+  element("mReach").value = "38";
+  element("mAttend").value = "84";
+  sandbox.saveRecord("");
+
+  let saved = JSON.parse(storage.get("impactbrief_v5"));
+  assert.ok(saved.records.some(row => row.centre === "Mundhwa Community Reading Group"));
+  assert.match(element("recordRows").innerHTML, /Mundhwa Community Reading Group/);
+
+  sandbox.noteModal();
+  element("mNoteCentre").value = "Mundhwa Community Reading Group";
+  element("mNoteCat").value = "Programme delivery";
+  element("mNoteDate").value = "2026-12-12";
+  element("mNoteText").value = "The centre moved one session to Saturday after a venue change.";
+  sandbox.saveNote("");
+
+  saved = JSON.parse(storage.get("impactbrief_v5"));
+  assert.ok(saved.notes.some(note => note.text.includes("moved one session")));
+  assert.match(element("journal").innerHTML, /moved one session/);
+
+  sandbox.taskModal();
+  element("mTask").value = "Confirm the new Saturday room booking";
+  element("mOwner").value = "Centre coordinator";
+  element("mDue").value = "2026-12-19";
+  element("mSource").value = "NOTE-003";
+  sandbox.saveTask();
+
+  saved = JSON.parse(storage.get("impactbrief_v5"));
+  assert.equal(saved.tasks[0].title, "Confirm the new Saturday room booking");
+  sandbox.toggleTask(saved.tasks[0].id);
+  saved = JSON.parse(storage.get("impactbrief_v5"));
+  assert.equal(saved.tasks[0].done, true);
+});
+
+test("manual centre entry rejects held sessions above the plan", () => {
+  const { sandbox, element, storage } = bootApplication();
+  sandbox.recordModal();
+  element("mCentre").value = "Invalid Test Centre";
+  element("mPeriod").value = "Dec 2026";
+  element("mSource").value = "BAD-ROW";
+  element("mPlanned").value = "8";
+  element("mHeld").value = "9";
+  element("mReach").value = "12";
+  element("mAttend").value = "70";
+  sandbox.saveRecord("");
+  assert.equal(storage.has("impactbrief_v5"), false);
+  assert.doesNotMatch(element("recordRows").innerHTML, /Invalid Test Centre/);
+});
