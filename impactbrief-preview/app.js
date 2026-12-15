@@ -157,6 +157,7 @@ function renderAIReviewPanel(){
   if(exportButton)exportButton.disabled=!aiReviewState||aiReviewBusy;
   if(!aiReviewState){results.innerHTML="";return;}
   const data=aiReviewState,review=data.review||{},audit=data.sourceAudit||{},metrics=data.metrics||{};
+  const modelLabel=data.model==="anthropic/claude-haiku-5.5"?"Claude Haiku 5.5":(data.model||"Live model");
   const metricCards=[
     ["Register rows",metrics.registerRows??0],
     ["Sessions held / planned",(metrics.sessionsHeld??0)+" / "+(metrics.sessionsPlanned??0)],
@@ -182,7 +183,7 @@ function renderAIReviewPanel(){
   const rejected=Number(audit.rejectedItemCount||0),invalid=Number(audit.invalidCitationCount||0);
   const sourceAudit='<div class="ai-audit-strip"><b>Source audit</b><span>'+esc(audit.citedSourceCount??0)+' / '+esc(audit.totalSourceCount??0)+' source IDs cited · '+esc(audit.citationCoveragePercent??0)+'% coverage</span><span>'+esc(audit.uncitedRegisterIds?.length??0)+' register rows and '+esc(audit.uncitedNoteIds?.length??0)+' notes not cited</span><span>'+rejected+' model item(s) excluded by source-ID checks'+(invalid?" ("+invalid+" invalid or mismatched citation(s)).":".")+'</span></div>';
   results.innerHTML=
-    '<div class="ai-review-results-head"><b>AI scrutiny draft</b><span>'+esc(data.model||"Live model")+' · '+esc(data.generatedAt||"")+'</span></div>'+
+    '<div class="ai-review-results-head"><b>AI scrutiny draft</b><span>'+esc(modelLabel)+' · '+esc(data.generatedAt||"")+'</span></div>'+
     '<div class="ai-review-metrics">'+metricCards+'</div>'+summary+
     '<div class="ai-review-section"><h4>Source-cited statements</h4>'+claims+'</div>'+
     '<div class="ai-review-section"><h4>Potential reporting risks to verify</h4>'+findings+'</div>'+
