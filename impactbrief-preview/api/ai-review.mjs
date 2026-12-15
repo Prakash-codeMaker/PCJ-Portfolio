@@ -126,9 +126,11 @@ export async function POST(request) {
   }
 
   const sensitiveRisks = [];
-  for (const record of snapshot.records) sensitiveRisks.push(...findSensitivePatterns(record.centre));
+  for (const record of snapshot.records) {
+    sensitiveRisks.push(...findSensitivePatterns(record.centre + " " + record.source));
+  }
   for (const note of snapshot.notes) {
-    sensitiveRisks.push(...findSensitivePatterns(note.centre + " " + note.text));
+    sensitiveRisks.push(...findSensitivePatterns(note.centre + " " + note.category + " " + note.text));
   }
   if (sensitiveRisks.length) {
     return json({
