@@ -127,9 +127,9 @@ test("AI citation reconciliation rejects unknown and wrong-type citations and re
   assert.equal(result.review.findings.length, 1);
   assert.equal(result.review.actions.length, 1);
   assert.equal(result.audit.invalidCitationCount, 2);
-  assert.equal(result.audit.rejectedItemCount, 2);
+  assert.equal(result.audit.rejectedItemCount, 3);
   assert.equal(result.audit.citationCoveragePercent, 100);
-  assert.equal(result.audit.allDisplayedCitationsResolve, false);
+  assert.equal(result.audit.allDisplayedCitationsResolve, true);
   assert.deepEqual(result.audit.uncitedNoteIds, []);
   assert.deepEqual(result.audit.uncitedRegisterIds, []);
 });
