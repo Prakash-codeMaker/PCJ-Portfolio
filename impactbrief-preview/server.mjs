@@ -3,7 +3,6 @@ import { readFile, stat } from "node:fs/promises";
 import { dirname, extname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import reviewHandler from "./api/ai-review.mjs";
-import ghostcapPilotHandler from "./api/ghostcap-pilot.mjs";
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 10000);
@@ -36,13 +35,6 @@ async function handleApi(req, res, url) {
   if (url.pathname === "/healthz" && req.method === "GET") {
     res.writeHead(200, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
     res.end(JSON.stringify({ status: "ok", service: "ImpactBrief" }));
-    return;
-  }
-
-  if (url.pathname === "/api/ghostcap-pilot" && req.method === "GET") {
-    const response = await ghostcapPilotHandler.fetch(new Request(url, { method: "GET" }));
-    res.writeHead(response.status, Object.fromEntries(response.headers.entries()));
-    res.end(Buffer.from(await response.arrayBuffer()));
     return;
   }
 
@@ -140,7 +132,7 @@ const server = createServer(async (req, res) => {
 });
 
 server.headersTimeout = 15_000;
-server.requestTimeout = 120_000;
+server.requestTimeout = 15_000;
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`ImpactBrief listening on port ${PORT}`);
 });
