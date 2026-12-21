@@ -1,5 +1,5 @@
 import { createHash, createHmac } from "node:crypto";
-import { gzipSync } from "node:zlib";
+import { gzipSync, gunzipSync } from "node:zlib";
 
 const sha256 = value => createHash("sha256").update(value).digest("hex");
 const hmac = (key, value, encoding) => createHmac("sha256", key).update(value).digest(encoding);
@@ -125,8 +125,21 @@ async function runBackup() {
   const day=now.toISOString().slice(0,10),stamp=now.toISOString().replace(/[:-]|\.\d{3}/g,"");
   const key="daily/"+day+"/impactbrief-"+stamp+".json.gz";
   await s3Request("PUT",key,compressed,"application/gzip",null);
+  const storedResponse=await s3Request("GET",key,null,null,null);
+  const storedCompressed=Buffer.from(await storedResponse.arrayBuffer());
+  const storedChecksum=sha256(storedCompressed);
+  if(storedChecksum!==checksum)throw new Error("Uploaded backup SHA-256 verification failed.");
+  let storedBackup;
+  try{storedBackup=JSON.parse(gunzipSync(storedCompressed).toString("utf8"));}
+  catch{throw new Error("Uploaded backup failed gzip or JSON integrity verification.");}
+  if(storedBackup?.format!=="impactbrief-postgres-logical-backup"||storedBackup?.schemaVersion!==1||!storedBackup?.tables)
+    throw new Error("Uploaded backup content failed format verification.");
   const retention=await pruneOldBackups(now);
-  return {ok:true,objectKey:key,sha256:checksum,compressedBytes:compressed.length,uncompressedBytes:json.length,tableCounts:backup.counts,retention};
+  return {
+    ok:true,verified:true,objectKey:key,sha256:storedChecksum,
+    compressedBytes:storedCompressed.length,uncompressedBytes:json.length,
+    tableCounts:storedBackup.counts,retention
+  };
 }
 
 const handler={async fetch(request){
