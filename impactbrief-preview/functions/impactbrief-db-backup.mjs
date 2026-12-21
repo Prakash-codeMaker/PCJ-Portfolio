@@ -52,7 +52,7 @@ async function pruneOldBackups(now){
 async function runBackup(sourceToken){
   const sourceBase=process.env.IMPACTBRIEF_BACKUP_SOURCE_URL;
   if(!sourceBase||!sourceToken)throw new Error("Backup source configuration is incomplete.");
-  const sourceUrl=new URL("/api/collab/internal-backup/"+encode(sourceToken),sourceBase);
+  const sourceUrl=new URL("/api/collab/internal-backup",sourceBase);
   const response=await fetch(sourceUrl,{method:"POST",headers:{"authorization":"Bearer "+sourceToken,"content-type":"application/json","accept":"application/json"},body:JSON.stringify({source:"scheduled-neon-function"})});
   if(!response.ok)throw new Error("ImpactBrief logical export failed with HTTP "+response.status+".");
   const backup=await response.json();

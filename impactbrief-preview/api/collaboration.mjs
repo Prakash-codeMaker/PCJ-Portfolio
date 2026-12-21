@@ -345,11 +345,10 @@ async function createInvite(session,input) {
 export async function handleCollaboration(req,res,url) {
   const path=url.pathname.replace(/\/+$/,""),method=req.method||"GET";
   try{
-    const internalBackupMatch=path.match(/^\/api\/collab\/internal-backup\/([A-Za-z0-9_-]{48,128})$/);
-    if(internalBackupMatch&&method==="POST"){
+    if(path==="/api/collab/internal-backup"&&method==="POST"){
       const expected=String(process.env.IMPACTBRIEF_INTERNAL_BACKUP_TOKEN||"");
       const supplied=String(req.headers.authorization||"").startsWith("Bearer ")?String(req.headers.authorization).slice(7):"";
-      if(!expected||!equal(internalBackupMatch[1],expected)||!equal(supplied,expected)||req.headers.origin)
+      if(!expected||!equal(supplied,expected)||req.headers.origin)
         return send(res,401,{error:"Not authorized."});
       const backup=await buildLogicalDatabaseBackup();
       return send(res,200,backup,{"content-disposition":'attachment; filename="impactbrief-logical-backup.json"',"cache-control":"no-store"});
