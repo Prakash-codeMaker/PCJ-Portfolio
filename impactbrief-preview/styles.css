@@ -611,3 +611,42 @@ input,select,textarea{max-width:100%}
   .ai-review-panel{display:none!important}
   .paper-section .report-observation{break-inside:avoid}
 }
+
+
+/* Shared workspace authentication and team access */
+.auth-gate{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:24px;background:rgba(15,31,22,.62);backdrop-filter:blur(9px)}
+.auth-gate[hidden]{display:none}
+.auth-card{width:min(100%,480px);padding:34px;border:1px solid #e0e9e1;border-radius:20px;background:#fff;box-shadow:0 24px 90px rgba(16,34,22,.24)}
+.auth-mark{width:38px;height:38px;display:grid;place-items:center;margin-bottom:18px;border-radius:12px;background:#287451;color:#fff;font-size:22px;font-weight:800}
+.auth-card h1{margin:5px 0 7px;color:#243d2d;font-size:25px;line-height:1.2;letter-spacing:-.8px}
+.auth-card>p{margin:0 0 18px;color:#718077;font-size:12px}
+.auth-form{display:grid;gap:13px;margin-top:19px}
+.auth-form[hidden]{display:none}
+.auth-form label{display:grid;gap:6px;color:#425749;font-size:11px;font-weight:700}
+.auth-form label span{color:#87948b;font-size:10px;font-weight:500}
+.auth-form input{width:100%;min-height:42px;padding:10px 12px;border:1px solid #dce5dd;border-radius:9px;background:#fbfcfb;color:#263c2e}
+.auth-form .btn{min-height:43px;margin-top:4px}
+.auth-help{margin:0;color:#89968e;font-size:10px;line-height:1.55}
+.auth-footer{display:flex;justify-content:space-between;gap:10px;margin-top:20px;padding-top:14px;border-top:1px solid #edf1ed;color:#9aa49d;font-size:9px}
+.auth-footer a{color:#47765a;text-decoration:none}
+.auth-error{padding:0;color:#a44740;font-size:11px}
+.auth-error:empty{display:none}
+.account-pill{position:fixed;right:18px;bottom:18px;z-index:35;display:flex;align-items:center;gap:12px;padding:9px 12px;border:1px solid #dce6dd;border-radius:999px;background:#fff;box-shadow:0 5px 22px rgba(25,45,30,.1);color:#506557;font-size:10px}
+.account-pill[hidden]{display:none}
+.account-pill button{border:0;background:none;color:#287451;font-size:10px;font-weight:800}
+.collab-status{position:sticky;top:0;z-index:25;padding:8px 15px;border-bottom:1px solid #dae7db;background:#f1f7f0;color:#42654a;font-size:10px;text-align:center}
+.collab-status[hidden]{display:none}
+.collab-status.error{border-color:#f0dfd9;background:#fff4f1;color:#9a4c40}
+.collab-status button{margin-left:8px;padding:5px 9px;border:1px solid #dfc7bd;border-radius:7px;background:#fff;color:#87493f;font-size:10px;font-weight:700}
+.role-line{display:grid;grid-template-columns:110px 1fr;gap:9px;padding:12px 0;border-bottom:1px solid #edf1ed;color:#52675a;font-size:10px}
+.role-line b{color:#344c3b}
+.role-line:last-child{border-bottom:0}
+.team-list{display:grid;gap:0}
+.team-member{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:11px 2px;border-bottom:1px solid #edf1ed}
+.team-member:last-child{border-bottom:0}
+.team-member b{display:block;color:#3e5547;font-size:10px}
+.team-member small{display:block;margin-top:3px;color:#8a978e;font-size:9px}
+.audit-meta{color:#718879;font-size:9px;font-variant-numeric:tabular-nums}
+.invite-result{margin-top:12px;color:#4f6a55;font-size:10px;overflow-wrap:anywhere}
+.invite-url{margin:8px 0;padding:10px;border:1px solid #e2eae2;border-radius:8px;background:#f8faf8;color:#54705b;font-size:9px;overflow-wrap:anywhere}
+@media(max-width:560px){.auth-card{padding:24px}.auth-footer{flex-direction:column}.account-pill{right:9px;bottom:9px;max-width:calc(100% - 18px)}}

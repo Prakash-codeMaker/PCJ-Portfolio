@@ -50,7 +50,7 @@ class MockElement {
 }
 
 function bootApplication() {
-  const pageNames = ["overview", "trends", "signals", "data", "journal", "reports", "actions", "workflow", "method"];
+  const pageNames = ["overview", "trends", "signals", "data", "journal", "reports", "actions", "workflow", "method", "team"];
   const elements = new Map();
   const element = id => {
     if (!elements.has(id)) elements.set(id, new MockElement(id));
@@ -120,6 +120,10 @@ test("HTML loads the local app after the pinned SheetJS browser parser", () => {
   assert.match(html, /name="description"/);
   assert.match(html, /id="aiPrivacyCheck"/);
   assert.match(html, /id="aiReviewButton"/);
+  assert.match(html, /id="authGate"/);
+  assert.match(html, /id="loginForm"/);
+  assert.match(html, /id="page-team"/);
+  assert.match(html, /id="teamMembers"/);
   assert.match(html, /GROQ API/);
   assert.match(html, /no names, contact details/);
   assert.doesNotMatch(html, /AI_GATEWAY_API_KEY/);

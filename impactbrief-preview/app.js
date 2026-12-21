@@ -33,12 +33,108 @@ function load(){
   } catch (error) { console.warn("Saved workspace could not be restored.", error); }
   return Object.assign(copy(seed), { version: 5, review: null });
 }
+const collaboration = { enabled:false,role:null,session:null,version:null,hydrating:false,paused:false,timer:null,queue:Promise.resolve(),bootstrapToken:"",invitationToken:"" };
+function collabMessage(message,isError=false){const bar=$("collabStatus");bar.hidden=!message;bar.textContent=message||"";bar.className="collab-status"+(isError?" error":"");}
+function authError(message){$("authError").textContent=message||"";}
+function authMode(mode,description){
+  $("authGate").hidden=false;$("loginForm").hidden=mode!=="login";$("setupForm").hidden=mode!=="setup";$("acceptForm").hidden=mode!=="accept";
+  $("authTitle").textContent=mode==="setup"?"Create your shared workspace":mode==="accept"?"Join your team":"Sign in to your workspace";
+  $("authDescription").textContent=description||(mode==="setup"?"Create the first owner account for this workspace.":mode==="accept"?"Complete your invitation to join the shared workspace.":"Your team's records are stored in a shared workspace.");authError("");
+}
+async function collabRequest(path,options={}){
+  const response=await fetch(path,{credentials:"same-origin",...options,headers:{"content-type":"application/json",...(options.headers||{})}});
+  let body={};try{body=await response.json();}catch{}if(!response.ok)throw new Error(body.error||"The workspace request failed.");return body;
+}
+function applyCollaborationSession(session){
+  collaboration.enabled=true;collaboration.session=session;collaboration.role=session.role;collaboration.version=session.version;
+  $("authGate").hidden=true;$("accountPill").hidden=false;$("accountLabel").textContent=session.user.displayName+" · "+session.workspace.name+" · "+session.role;$("teamRoleBadge").textContent=session.role.toUpperCase();
+  if(session.role==="viewer")document.querySelectorAll(".content button,.content input,.content textarea,.content select").forEach(el=>{if(!["period","recordSearch","taskFilter"].includes(el.id))el.disabled=true;});
+}
+async function hydrateSharedWorkspace(){
+  const result=await collabRequest("/api/collab/state",{method:"GET",headers:{}});collaboration.hydrating=true;state=result.state;collaboration.version=result.version;reviewed=Boolean(state.review);
+  try{localStorage.setItem("impactbrief_v5",JSON.stringify(state));}catch{}all();collaboration.hydrating=false;collabMessage("Shared workspace connected · version "+result.version+". Changes are saved for your team.");
+}
+async function bootCollaboration(){
+  if(typeof fetch!=="function")return;
+  const params=typeof window.location?.hash==="string"?new URLSearchParams(window.location.hash.slice(1)):new URLSearchParams();
+  collaboration.bootstrapToken=params.get("bootstrap")||"";collaboration.invitationToken=params.get("invite")||"";
+  if(collaboration.bootstrapToken||collaboration.invitationToken)if(typeof history!=="undefined"&&typeof history.replaceState==="function")history.replaceState(null,"",window.location.pathname);
+  let status;
+  try{
+    status=await collabRequest("/api/collab/status",{method:"GET",headers:{}});
+    if(collaboration.invitationToken){authMode("accept","An invitation is ready. Set your name and password to join.");$("acceptName").focus();return;}
+    if(status.setupRequired&&collaboration.bootstrapToken){authMode("setup","This one-time link creates the first workspace owner. Choose your own credentials.");$("setupName").focus();return;}
+    if(status.setupRequired){authMode("login","The owner setup link is required to initialise the first workspace.");return;}
+    const current=await collabRequest("/api/collab/session",{method:"GET",headers:{}});applyCollaborationSession(current.session);await hydrateSharedWorkspace();
+  }catch(error){if(error.message.includes("Sign in to access")){authMode("login");return;}authMode("login","The shared workspace is currently unavailable. Check your connection and retry.");authError(error.message);}
+}
+async function submitLogin(event){
+  event.preventDefault();authError("");
+  try{const result=await collabRequest("/api/collab/sign-in",{method:"POST",body:JSON.stringify({email:$("loginEmail").value,password:$("loginPassword").value})});applyCollaborationSession(result.session);await hydrateSharedWorkspace();}
+  catch(error){authError(error.message);}
+}
+async function submitSetup(event){
+  event.preventDefault();authError("");if(!collaboration.bootstrapToken){authError("The one-time setup link is missing or has expired.");return;}
+  try{
+    const result=await collabRequest("/api/collab/bootstrap",{method:"POST",body:JSON.stringify({token:collaboration.bootstrapToken,email:$("setupEmail").value,displayName:$("setupName").value,workspaceName:$("setupWorkspace").value,password:$("setupPassword").value,initialState:state})});
+    collaboration.bootstrapToken="";applyCollaborationSession(result.session);await hydrateSharedWorkspace();history.replaceState(null,"",window.location.pathname);
+  }catch(error){authError(error.message);}
+}
+async function submitInvitation(event){
+  event.preventDefault();authError("");if(!collaboration.invitationToken){authError("The invitation link is missing or invalid.");return;}
+  try{
+    const result=await collabRequest("/api/collab/invite/accept",{method:"POST",body:JSON.stringify({token:collaboration.invitationToken,displayName:$("acceptName").value,password:$("acceptPassword").value})});
+    collaboration.invitationToken="";applyCollaborationSession(result.session);await hydrateSharedWorkspace();history.replaceState(null,"",window.location.pathname);
+  }catch(error){authError(error.message);}
+}
+async function signOutWorkspace(){try{await collabRequest("/api/collab/sign-out",{method:"POST",body:"{}"});}catch{}collaboration.enabled=false;collaboration.session=null;collaboration.version=null;$("accountPill").hidden=true;authMode("login","Sign in to access the shared workspace.");}
+function queueRemoteSave(){
+  if(!collaboration.enabled||collaboration.hydrating||collaboration.paused||collaboration.role==="viewer")return;if(collaboration.timer)clearTimeout(collaboration.timer);
+  collaboration.timer=setTimeout(()=>{collaboration.timer=null;const snapshot=JSON.stringify(state);
+    collaboration.queue=collaboration.queue.then(async()=>{
+      if(!collaboration.enabled||collaboration.paused||collaboration.version===null)return;
+      try{
+        const result=await collabRequest("/api/collab/state",{method:"PUT",body:JSON.stringify({expectedVersion:collaboration.version,state:JSON.parse(snapshot)})});
+        collaboration.version=result.version;collabMessage("All changes saved to the shared workspace · version "+result.version+".");if(snapshot!==JSON.stringify(state))queueRemoteSave();
+      }catch(error){
+        if(error.message.includes("version_conflict")){collaboration.paused=true;const bar=$("collabStatus");bar.hidden=false;bar.className="collab-status error";bar.innerHTML='<span>A teammate saved a newer version. Your local edits remain saved.</span> <button type="button" onclick="reloadSharedWorkspace()">Load latest shared version</button>';return;}
+        collabMessage(error.message+" Your local copy is still saved in this browser.",true);
+      }
+    }).catch(()=>collabMessage("Shared save failed. Your local copy remains available.",true));
+  },450);
+}
+async function reloadSharedWorkspace(){
+  try{const result=await collabRequest("/api/collab/state",{method:"GET",headers:{}});collaboration.hydrating=true;collaboration.paused=false;state=result.state;collaboration.version=result.version;localStorage.setItem("impactbrief_v5",JSON.stringify(state));all();collaboration.hydrating=false;collabMessage("Loaded the latest shared version "+result.version+".");}
+  catch(error){collabMessage(error.message,true);}
+}
+async function loadTeam(){
+  if(!collaboration.enabled)return;
+  try{
+    const members=await collabRequest("/api/collab/members",{method:"GET",headers:{}});let audit={events:[]};
+    if(["owner","admin"].includes(collaboration.role))audit=await collabRequest("/api/collab/audit",{method:"GET",headers:{}});
+    $("teamMembers").innerHTML=members.members.map(member=>'<div class="team-member"><div><b>'+esc(member.displayName)+'</b><small>'+esc(member.email)+'</small></div><span class="status">'+esc(member.role.toUpperCase())+'</span></div>').join("")||'<div class="empty">No members yet.</div>';
+    $("teamAudit").innerHTML=audit.events.map(event=>'<div class="team-member"><div><b>'+esc(event.type.replace(/_/g," "))+'</b><small>'+esc(event.actor)+' · '+esc(new Date(event.createdAt).toLocaleString())+'</small></div><span class="audit-meta">'+esc(event.metadata.version?"v"+event.metadata.version:"")+'</span></div>').join("")||'<div class="empty">Audit history is visible to owners and administrators.</div>';
+    $("inviteButton").disabled=!["owner","admin"].includes(collaboration.role);$("inviteEmail").disabled=$("inviteButton").disabled;$("inviteRole").disabled=$("inviteButton").disabled;
+  }catch(error){$("teamMembers").textContent=error.message;}
+}
+async function createWorkspaceInvite(){
+  $("inviteResult").textContent="";
+  try{
+    const result=await collabRequest("/api/collab/invitations",{method:"POST",body:JSON.stringify({email:$("inviteEmail").value,role:$("inviteRole").value})});
+    $("inviteResult").innerHTML='<b>Invitation created for '+esc(result.email)+'.</b><div class="invite-url">'+esc(result.inviteUrl)+'</div><button class="btn" type="button" onclick="copyInviteLink()">Copy invitation link</button>';
+    window.currentInviteUrl=result.inviteUrl;$("inviteEmail").value="";await loadTeam();
+  }catch(error){$("inviteResult").textContent=error.message;}
+}
+function copyInviteLink(){if(window.currentInviteUrl&&navigator.clipboard?.writeText)navigator.clipboard.writeText(window.currentInviteUrl).then(()=>toast("Invitation link copied.")).catch(()=>toast("Copy failed; select the link above."));}
+$("loginForm").addEventListener("submit",submitLogin);$("setupForm").addEventListener("submit",submitSetup);$("acceptForm").addEventListener("submit",submitInvitation);$("signOutButton").addEventListener("click",signOutWorkspace);
+
 function save(){
   const checked = ImpactBriefCore.validateWorkspace(state);
   if (!checked.ok) { toast("Changes were not saved: " + checked.errors[0]); return false; }
   try {
     localStorage.setItem("impactbrief_v5", JSON.stringify(checked.workspace));
     state = checked.workspace;
+    queueRemoteSave();
     return true;
   } catch (error) { toast("Browser storage is unavailable or full. Export a backup before continuing."); return false; }
 }
@@ -58,6 +154,7 @@ function go(page){
     else button.removeAttribute("aria-current");
   });
   $("crumb").textContent = page.toUpperCase();
+  if (page === "team") loadTeam();
   if (page === "trends") renderTrends();
   if (page === "signals") renderSignals();
   if (page === "data") renderData();
@@ -747,3 +844,4 @@ const today = new Date();
 $("reviewDate").value = [today.getFullYear(), String(today.getMonth()+1).padStart(2,"0"), String(today.getDate()).padStart(2,"0")].join("-");
 
 all();
+if (typeof fetch === "function") bootCollaboration();

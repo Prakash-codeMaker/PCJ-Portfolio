@@ -4,6 +4,7 @@ import { dirname, extname, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import reviewHandler from "./api/ai-review.mjs";
 import ghostcapAdversarialHandler from "./api/ghostcap-adversarial-pilot.mjs";
+import { handleCollaboration } from "./api/collaboration.mjs";
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.PORT || 10000);
@@ -43,6 +44,11 @@ async function handleApi(req, res, url) {
     const response = await ghostcapAdversarialHandler.fetch(new Request(url, { method: "GET" }));
     res.writeHead(response.status, Object.fromEntries(response.headers.entries()));
     res.end(Buffer.from(await response.arrayBuffer()));
+    return;
+  }
+
+  if (url.pathname.startsWith("/api/collab/")) {
+    await handleCollaboration(req, res, url);
     return;
   }
 
@@ -111,7 +117,10 @@ async function handleStatic(req, res, url) {
       "content-type": MIME[extname(filePath).toLowerCase()] || "application/octet-stream",
       "content-length": contents.length,
       "cache-control": "no-cache",
-      "x-content-type-options": "nosniff"
+      "x-content-type-options": "nosniff",
+      "referrer-policy": "no-referrer",
+      "x-frame-options": "DENY",
+      "permissions-policy": "camera=(), microphone=(), geolocation=()"
     });
     res.end(req.method === "HEAD" ? undefined : contents);
   } catch {

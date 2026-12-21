@@ -1,0 +1,272 @@
+import { createHash, randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
+import { promisify } from "node:util";
+import pg from "pg";
+import { createRequire } from "node:module";
+
+const { Pool } = pg;
+const scrypt = promisify(scryptCallback);
+const Core = createRequire(import.meta.url)("../core.js");
+const COOKIE = "__Host-impactbrief_session";
+const TTL = 7 * 24 * 60 * 60 * 1000;
+const loginAttempts = new Map();
+let pool;
+
+function db() {
+  if (!process.env.DATABASE_URL) throw new Error("database_not_configured");
+  if (!pool) pool = new Pool({
+    connectionString: process.env.DATABASE_URL, max: 5,
+    idleTimeoutMillis: 30000, connectionTimeoutMillis: 7000,
+    ssl: { rejectUnauthorized: false }
+  });
+  return pool;
+}
+const hash = value => createHash("sha256").update(String(value)).digest("hex");
+const equal = (a,b) => {
+  const x=Buffer.from(String(a||"")),y=Buffer.from(String(b||""));
+  return x.length===y.length && x.length>0 && timingSafeEqual(x,y);
+};
+const origin = () => String(process.env.APP_ORIGIN||"").replace(/\/+$/,"");
+const emailOf = value => String(value||"").trim().toLowerCase();
+const validEmail = value => value.length<=254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+const nameOf = value => String(value||"").trim().replace(/\s+/g," ").slice(0,120);
+const passwordValid = value => typeof value==="string" && value.length>=12 && value.length<=200;
+
+function send(res,status,body,headers={}) {
+  res.writeHead(status,{
+    "content-type":"application/json; charset=utf-8",
+    "cache-control":"no-store",
+    "x-content-type-options":"nosniff",
+    "referrer-policy":"no-referrer",
+    "cross-origin-resource-policy":"same-origin",
+    ...headers
+  });
+  res.end(JSON.stringify(body));
+}
+function cookie(token,maxAge=Math.floor(TTL/1000)) {
+  return COOKIE+"="+token+"; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age="+maxAge;
+}
+function readCookie(req) {
+  for(const item of String(req.headers.cookie||"").split(";")){
+    const i=item.indexOf("=");
+    if(i>=0 && item.slice(0,i).trim()===COOKIE) return item.slice(i+1).trim();
+  }
+  return "";
+}
+function sameOrigin(req) {
+  return !!origin() && String(req.headers.origin||"")===origin() && req.headers["sec-fetch-site"]!=="cross-site";
+}
+async function readJson(req) {
+  const chunks=[]; let size=0;
+  for await(const chunk of req){
+    size+=chunk.length;
+    if(size>5*1024*1024) throw Object.assign(new Error("Request body is too large."),{status:413});
+    chunks.push(chunk);
+  }
+  try{return JSON.parse(Buffer.concat(chunks).toString("utf8")||"{}");}
+  catch{throw Object.assign(new Error("Invalid JSON body."),{status:400});}
+}
+async function hashPassword(password) {
+  const salt=randomBytes(16);
+  const value=Buffer.from(await scrypt(password,salt,64,{N:16384,r:8,p:1,maxmem:64*1024*1024}));
+  return "scrypt$16384$8$1$"+salt.toString("hex")+"$"+value.toString("hex");
+}
+async function verifyPassword(password,encoded) {
+  const [algorithm,n,r,p,saltHex,hashHex]=String(encoded||"").split("$");
+  if(algorithm!=="scrypt"||! /^[0-9a-f]{32}$/i.test(saltHex||"")||! /^[0-9a-f]{128}$/i.test(hashHex||"")) return false;
+  const salt=Buffer.from(saltHex,"hex"), expected=Buffer.from(hashHex,"hex");
+  const derived=Buffer.from(await scrypt(password,salt,expected.length,{N:Number(n),r:Number(r),p:Number(p),maxmem:64*1024*1024}));
+  return derived.length===expected.length&&timingSafeEqual(derived,expected);
+}
+function checkLoginRate(req) {
+  const ip=String(req.headers["x-forwarded-for"]||"unknown").split(",")[0].trim().slice(0,80), now=Date.now();
+  const recent=(loginAttempts.get(ip)||[]).filter(t=>now-t<900000);
+  if(recent.length>=8){loginAttempts.set(ip,recent);return false;}
+  recent.push(now);loginAttempts.set(ip,recent);
+  if(loginAttempts.size>1500) for(const [key,values] of loginAttempts){if(!values.some(t=>now-t<900000))loginAttempts.delete(key);if(loginAttempts.size<=1200)break;}
+  return true;
+}
+function validateState(input) {
+  const checked=Core.validateWorkspace(input);
+  if(!checked.ok) throw Object.assign(new Error(checked.errors.slice(0,3).join(" ")),{status:422});
+  return checked.workspace;
+}
+async function createSession(client,userId,res) {
+  const token=randomBytes(32).toString("base64url"), expires=new Date(Date.now()+TTL);
+  await client.query("INSERT INTO app_sessions(token_hash,user_id,expires_at) VALUES($1,$2,$3)",[hash(token),userId,expires]);
+  res.setHeader("set-cookie",cookie(token));
+}
+function sessionRequest(req,res) {
+  const header=String(res.getHeader("set-cookie")||""), token=header.split(";")[0].slice(COOKIE.length+1);
+  return {headers:{...req.headers,cookie:COOKIE+"="+token}};
+}
+async function sessionFor(req) {
+  const token=readCookie(req);
+  if(!token||token.length>200)return null;
+  const result=await db().query(
+    "SELECT u.id user_id,u.email,u.display_name,w.id workspace_id,w.name workspace_name,m.role,ws.version "+
+    "FROM app_sessions s JOIN app_users u ON u.id=s.user_id AND u.disabled_at IS NULL "+
+    "JOIN workspace_memberships m ON m.user_id=u.id JOIN workspaces w ON w.id=m.workspace_id "+
+    "JOIN workspace_state ws ON ws.workspace_id=w.id "+
+    "WHERE s.token_hash=$1 AND s.expires_at>now() "+
+    "ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 WHEN 'editor' THEN 2 ELSE 3 END,w.created_at LIMIT 1",
+    [hash(token)]
+  );
+  if(!result.rowCount)return null;
+  const r=result.rows[0];
+  return {user:{id:r.user_id,email:r.email,displayName:r.display_name},workspace:{id:r.workspace_id,name:r.workspace_name},role:r.role,version:Number(r.version)};
+}
+async function audit(client,workspaceId,actorId,type,objectType,objectId,metadata={}) {
+  await client.query(
+    "INSERT INTO workspace_audit_events(workspace_id,actor_id,event_type,object_type,object_id,metadata) VALUES($1,$2,$3,$4,$5,$6::jsonb)",
+    [workspaceId,actorId||null,type,objectType||null,objectId||null,JSON.stringify(metadata)]
+  );
+}
+async function bootstrap(res,input) {
+  const configured=String(process.env.IMPACTBRIEF_SETUP_TOKEN||"");
+  const expiry=process.env.IMPACTBRIEF_SETUP_EXPIRES_AT?Date.parse(process.env.IMPACTBRIEF_SETUP_EXPIRES_AT):0;
+  if(!configured||!equal(input.token,configured)||(expiry&&Date.now()>expiry)) return send(res,403,{error:"The one-time setup link is invalid or has expired."});
+  const email=emailOf(input.email),displayName=nameOf(input.displayName),workspaceName=nameOf(input.workspaceName);
+  if(!validEmail(email)||!displayName||!workspaceName||!passwordValid(input.password)) return send(res,400,{error:"Enter a valid email, name, workspace name and password of at least 12 characters."});
+  const state=validateState(input.initialState),password=await hashPassword(input.password),client=await db().connect();
+  let user,workspace;
+  try {
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(761289041)");
+    const count=await client.query("SELECT count(*)::int count FROM app_users");
+    if(count.rows[0].count!==0){await client.query("ROLLBACK");return send(res,409,{error:"Initial setup has already been completed. Sign in instead."});}
+    const u=await client.query("INSERT INTO app_users(email,display_name,password_hash) VALUES($1,$2,$3) RETURNING id,email,display_name",[email,displayName,password]);
+    user=u.rows[0];
+    const w=await client.query("INSERT INTO workspaces(name,created_by) VALUES($1,$2) RETURNING id,name",[workspaceName,user.id]);
+    workspace=w.rows[0];
+    await client.query("INSERT INTO workspace_memberships(workspace_id,user_id,role) VALUES($1,$2,'owner')",[workspace.id,user.id]);
+    await client.query("INSERT INTO workspace_state(workspace_id,version,state,updated_by) VALUES($1,1,$2::jsonb,$3)",[workspace.id,JSON.stringify(state),user.id]);
+    await audit(client,workspace.id,user.id,"workspace_created","workspace",workspace.id,{records:state.records.length,notes:state.notes.length,actions:state.tasks.length});
+    await createSession(client,user.id,res);
+    await client.query("COMMIT");
+  }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
+  return send(res,201,{ok:true,session:{user:{id:user.id,email:user.email,displayName:user.display_name},workspace:{id:workspace.id,name:workspace.name},role:"owner",version:1}});
+}
+async function signIn(req,res,input) {
+  if(!checkLoginRate(req))return send(res,429,{error:"Too many sign-in attempts. Try again in 15 minutes."});
+  const email=emailOf(input.email);
+  if(!validEmail(email)||typeof input.password!=="string")return send(res,400,{error:"Enter a valid email and password."});
+  const found=await db().query("SELECT id,email,display_name,password_hash FROM app_users WHERE email=$1 AND disabled_at IS NULL",[email]);
+  const user=found.rows[0],ok=user?await verifyPassword(input.password,user.password_hash):false;
+  if(!ok)return send(res,401,{error:"Email or password is incorrect."});
+  const client=await db().connect();
+  try{await client.query("BEGIN");await client.query("DELETE FROM app_sessions WHERE user_id=$1 AND expires_at<now()",[user.id]);await createSession(client,user.id,res);await client.query("COMMIT");}
+  catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
+  return send(res,200,{ok:true,session:await sessionFor(sessionRequest(req,res))});
+}
+async function acceptInvite(req,res,input) {
+  const token=String(input.token||"");
+  if(token.length<20||token.length>200)return send(res,400,{error:"Invalid invitation link."});
+  const client=await db().connect();let user,invite;
+  try{
+    await client.query("BEGIN");
+    const found=await client.query("SELECT id,workspace_id,email,role,expires_at,accepted_at FROM workspace_invitations WHERE token_hash=$1 FOR UPDATE",[hash(token)]);
+    invite=found.rows[0];
+    if(!invite||invite.accepted_at||new Date(invite.expires_at).getTime()<=Date.now()){await client.query("ROLLBACK");return send(res,410,{error:"This invitation is expired or has already been used."});}
+    const active=readCookie(req);
+    if(active){
+      const existing=await client.query("SELECT id,email,display_name FROM app_users WHERE id=(SELECT user_id FROM app_sessions WHERE token_hash=$1 AND expires_at>now()) FOR UPDATE",[hash(active)]);
+      if(existing.rowCount&&existing.rows[0].email!==invite.email){await client.query("ROLLBACK");return send(res,403,{error:"Sign in with the email address this invitation was sent to."});}
+      user=existing.rows[0]||null;
+    }
+    if(!user){
+      const dupe=await client.query("SELECT id FROM app_users WHERE email=$1",[invite.email]);
+      if(dupe.rowCount){await client.query("ROLLBACK");return send(res,409,{error:"An account already exists for this email. Sign in first, then reopen the invitation link."});}
+      const name=nameOf(input.displayName);
+      if(!name||!passwordValid(input.password)){await client.query("ROLLBACK");return send(res,400,{error:"Enter your name and a password of at least 12 characters."});}
+      const hashed=await hashPassword(input.password);
+      const created=await client.query("INSERT INTO app_users(email,display_name,password_hash) VALUES($1,$2,$3) RETURNING id,email,display_name",[invite.email,name,hashed]);
+      user=created.rows[0];
+    }
+    await client.query("INSERT INTO workspace_memberships(workspace_id,user_id,role) VALUES($1,$2,$3) ON CONFLICT(workspace_id,user_id) DO NOTHING",[invite.workspace_id,user.id,invite.role]);
+    await client.query("UPDATE workspace_invitations SET accepted_at=now() WHERE id=$1",[invite.id]);
+    await audit(client,invite.workspace_id,user.id,"invitation_accepted","membership",user.id,{role:invite.role});
+    if(!active)await createSession(client,user.id,res);
+    await client.query("COMMIT");
+  }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
+  return send(res,200,{ok:true,session:await sessionFor(sessionRequest(req,res))});
+}
+async function createInvite(session,input) {
+  const email=emailOf(input.email),role=String(input.role||"viewer");
+  if(!validEmail(email))return {status:400,body:{error:"Enter a valid email address."}};
+  if(!["admin","editor","viewer"].includes(role))return {status:400,body:{error:"Choose admin, editor or viewer."}};
+  if(session.role!=="owner"&&role==="admin")return {status:403,body:{error:"Only the workspace owner can invite administrators."}};
+  const token=randomBytes(32).toString("base64url"),expires=new Date(Date.now()+7*24*60*60*1000),client=await db().connect();
+  try{
+    await client.query("BEGIN");
+    const existing=await client.query("SELECT 1 FROM workspace_memberships m JOIN app_users u ON u.id=m.user_id WHERE m.workspace_id=$1 AND u.email=$2",[session.workspace.id,email]);
+    if(existing.rowCount){await client.query("ROLLBACK");return {status:409,body:{error:"That person is already a member of this workspace."}};}
+    await client.query("INSERT INTO workspace_invitations(workspace_id,email,role,token_hash,expires_at,created_by) VALUES($1,$2,$3,$4,$5,$6)",[session.workspace.id,email,role,hash(token),expires,session.user.id]);
+    await audit(client,session.workspace.id,session.user.id,"invitation_created","invitation",null,{email,role});
+    await client.query("COMMIT");
+    return {status:201,body:{ok:true,email,role,expiresAt:expires,inviteUrl:origin()+"/#invite="+encodeURIComponent(token)}};
+  }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
+}
+
+export async function handleCollaboration(req,res,url) {
+  const path=url.pathname.replace(/\/+$/,""),method=req.method||"GET";
+  try{
+    if(path==="/api/collab/status"&&method==="GET"){
+      const r=await db().query("SELECT EXISTS(SELECT 1 FROM app_users) has_users");
+      return send(res,200,{setupRequired:!r.rows[0].has_users,invitationOnly:true});
+    }
+    if(path==="/api/collab/health"&&method==="GET"){await db().query("SELECT 1");return send(res,200,{status:"ok",database:"connected"});}
+    if(["POST","PUT","PATCH","DELETE"].includes(method)&&!sameOrigin(req))return send(res,403,{error:"Cross-origin requests are not allowed."});
+    if(path==="/api/collab/bootstrap"&&method==="POST")return await bootstrap(res,await readJson(req));
+    if(path==="/api/collab/sign-in"&&method==="POST")return await signIn(req,res,await readJson(req));
+    if(path==="/api/collab/invite/accept"&&method==="POST")return await acceptInvite(req,res,await readJson(req));
+    if(path==="/api/collab/sign-out"&&method==="POST"){
+      const token=readCookie(req);if(token)await db().query("DELETE FROM app_sessions WHERE token_hash=$1",[hash(token)]);
+      return send(res,200,{ok:true},{"set-cookie":cookie("",0)});
+    }
+    const session=await sessionFor(req);
+    if(!session)return send(res,401,{error:"Sign in to access this workspace."});
+    if(path==="/api/collab/session"&&method==="GET")return send(res,200,{session});
+    if(path==="/api/collab/state"&&method==="GET"){
+      const r=await db().query("SELECT version,state,updated_at FROM workspace_state WHERE workspace_id=$1",[session.workspace.id]);
+      if(!r.rowCount)return send(res,404,{error:"Workspace state not found."});
+      return send(res,200,{version:Number(r.rows[0].version),state:r.rows[0].state,updatedAt:r.rows[0].updated_at,role:session.role});
+    }
+    if(path==="/api/collab/state"&&method==="PUT"){
+      if(!["owner","admin","editor"].includes(session.role))return send(res,403,{error:"Your role is read-only."});
+      const input=await readJson(req),expected=Number(input.expectedVersion);
+      if(!Number.isSafeInteger(expected)||expected<1)return send(res,400,{error:"A valid workspace version is required."});
+      const state=validateState(input.state),client=await db().connect();
+      try{
+        await client.query("BEGIN");
+        const updated=await client.query("UPDATE workspace_state SET state=$1::jsonb,version=version+1,updated_by=$2,updated_at=now() WHERE workspace_id=$3 AND version=$4 RETURNING version,updated_at",[JSON.stringify(state),session.user.id,session.workspace.id,expected]);
+        if(!updated.rowCount){
+          await client.query("ROLLBACK");
+          const current=await db().query("SELECT version FROM workspace_state WHERE workspace_id=$1",[session.workspace.id]);
+          return send(res,409,{error:"version_conflict",expectedVersion:expected,currentVersion:Number(current.rows[0]?.version||0)});
+        }
+        await audit(client,session.workspace.id,session.user.id,"workspace_state_updated","workspace_state",session.workspace.id,{version:Number(updated.rows[0].version),records:state.records.length,notes:state.notes.length,actions:state.tasks.length});
+        await client.query("COMMIT");
+        return send(res,200,{ok:true,version:Number(updated.rows[0].version),updatedAt:updated.rows[0].updated_at});
+      }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
+    }
+    if(path==="/api/collab/members"&&method==="GET"){
+      const r=await db().query("SELECT u.id,u.email,u.display_name,m.role,m.created_at FROM workspace_memberships m JOIN app_users u ON u.id=m.user_id WHERE m.workspace_id=$1 ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 WHEN 'editor' THEN 2 ELSE 3 END,u.email",[session.workspace.id]);
+      return send(res,200,{members:r.rows.map(row=>({id:row.id,email:row.email,displayName:row.display_name,role:row.role,joinedAt:row.created_at}))});
+    }
+    if(path==="/api/collab/invitations"&&method==="POST"){
+      if(!["owner","admin"].includes(session.role))return send(res,403,{error:"Only workspace owners and administrators can invite members."});
+      const r=await createInvite(session,await readJson(req));return send(res,r.status,r.body);
+    }
+    if(path==="/api/collab/audit"&&method==="GET"){
+      if(!["owner","admin"].includes(session.role))return send(res,403,{error:"Audit history is restricted to workspace owners and administrators."});
+      const r=await db().query("SELECT e.id,e.event_type,e.object_type,e.object_id,e.metadata,e.created_at,u.email actor_email,u.display_name actor_name FROM workspace_audit_events e LEFT JOIN app_users u ON u.id=e.actor_id WHERE e.workspace_id=$1 ORDER BY e.id DESC LIMIT 100",[session.workspace.id]);
+      return send(res,200,{events:r.rows.map(row=>({id:row.id,type:row.event_type,objectType:row.object_type,objectId:row.object_id,metadata:row.metadata,createdAt:row.created_at,actor:row.actor_name||row.actor_email||"System"}))});
+    }
+    return send(res,404,{error:"Not found."});
+  }catch(error){
+    const status=Number(error?.status)||500;
+    if(status>=500)console.error("ImpactBrief collaboration error:",error?.code||error?.message||"unknown");
+    const message=status===413?"Request body is too large.":status===400?"The request body is invalid.":status===422?String(error.message||"Workspace data failed validation."):status===500?"The collaboration service is temporarily unavailable.":String(error.message||"Request failed.");
+    return send(res,status,{error:message});
+  }
+}
