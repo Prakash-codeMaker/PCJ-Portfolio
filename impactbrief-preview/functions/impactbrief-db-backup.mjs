@@ -49,9 +49,10 @@ async function pruneOldBackups(now){
   }
   return {listed:keys.length,deleted,keepDays};
 }
-async function runBackup(){
-  const sourceUrl=process.env.IMPACTBRIEF_BACKUP_SOURCE_URL,sourceToken=process.env.IMPACTBRIEF_INTERNAL_BACKUP_TOKEN;
-  if(!sourceUrl||!sourceToken)throw new Error("Backup source configuration is incomplete.");
+async function runBackup(sourceToken){
+  const sourceBase=process.env.IMPACTBRIEF_BACKUP_SOURCE_URL;
+  if(!sourceBase||!sourceToken)throw new Error("Backup source configuration is incomplete.");
+  const sourceUrl=new URL("/api/collab/internal-backup/"+encode(sourceToken),sourceBase);
   const response=await fetch(sourceUrl,{method:"POST",headers:{"authorization":"Bearer "+sourceToken,"content-type":"application/json","accept":"application/json"},body:JSON.stringify({source:"scheduled-neon-function"})});
   if(!response.ok)throw new Error("ImpactBrief logical export failed with HTTP "+response.status+".");
   const backup=await response.json();
@@ -67,10 +68,10 @@ async function runBackup(){
 const handler={async fetch(request){
   const url=new URL(request.url);
   if(url.pathname==="/health")return Response.json({service:"impactbrief-db-backup",status:"ready"});
-  const expected="/run/"+String(process.env.BACKUP_TRIGGER_PATH||"");
-  if(!process.env.BACKUP_TRIGGER_PATH||url.pathname!==expected)return Response.json({error:"Not found."},{status:404});
+  const match=url.pathname.match(/^\/run\/([A-Za-z0-9_-]{48,128})$/);
+  if(!match)return Response.json({error:"Not found."},{status:404});
   if(!["GET","POST"].includes(request.method))return Response.json({error:"Method not allowed."},{status:405});
-  try{const result=await runBackup();console.log("ImpactBrief backup completed",JSON.stringify(result));return Response.json(result);}
+  try{const result=await runBackup(match[1]);console.log("ImpactBrief backup completed",JSON.stringify(result));return Response.json(result);}
   catch(error){console.error("ImpactBrief backup failed",String(error?.message||error).slice(0,500));return Response.json({ok:false,error:"Scheduled database backup failed. Check Neon Function logs."},{status:500});}
 }};
 export default handler;
