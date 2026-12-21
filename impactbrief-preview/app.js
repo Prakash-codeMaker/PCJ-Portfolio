@@ -98,7 +98,7 @@ async function submitLogin(event){
 async function submitSetup(event){
   event.preventDefault();authError("");if(!collaboration.bootstrapToken){authError("The one-time setup link is missing or has expired.");return;}
   try{
-    const result=await collabRequest("/api/collab/bootstrap",{method:"POST",body:JSON.stringify({token:collaboration.bootstrapToken,email:$("setupEmail").value,displayName:$("setupName").value,workspaceName:$("setupWorkspace").value,password:$("setupPassword").value,initialState:state})});
+    const result=await collabRequest("/api/collab/bootstrap",{method:"POST",body:JSON.stringify({token:collaboration.bootstrapToken,email:$("setupEmail").value,displayName:$("setupName").value,workspaceName:$("setupWorkspace").value,password:$("setupPassword").value,initialState:Object.assign(copy(seed),{version:5,review:null})})});
     collaboration.bootstrapToken="";applyCollaborationSession(result.session);await hydrateSharedWorkspace();history.replaceState(null,"",window.location.pathname);
   }catch(error){authError(error.message);}
 }
