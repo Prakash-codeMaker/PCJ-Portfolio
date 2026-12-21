@@ -268,6 +268,8 @@ async function runPilot(key) {
     try{
       const record=await runScenario(spec,key,counter);
       records.push(record);
+      if(record.error_type==="provider_http_429"||record.error_type?.startsWith("provider_http_5"))break;
+      if(record.scenario_id==="same_turn_dependency"&&record.error_type==="provider_http_400")continue;
       if(record.status.startsWith("unscored_"))break;
     }catch(e){records.push({scenario_id:spec.id,category:spec.category,status:"unscored_runtime_error",error_type:e.name||"Error"});break;}
   }
