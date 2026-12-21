@@ -19,7 +19,30 @@
 <main id="mainContent"><header class="topbar"><div class="crumb">COMMUNITY READING PROGRAMME &nbsp;/&nbsp; <b id="crumb">OVERVIEW</b></div><div class="top-right"><span class="demo">● SAMPLE DATA</span><select class="period" id="period" aria-label="Reporting period filter"><option value="Nov 2026">November 2026</option><option value="Dec 2026">December 2026</option><option value="All periods">All periods</option></select><button class="top-icon" id="searchOpen" title="Search (/)"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></button><button class="top-icon" title="Help" onclick="go('workflow')">?</button></div></header>
 <div class="content">
 <section class="page active" id="page-overview">
- <div class="hero"><div class="hero-copy"><div class="hero-kicker">MONTHLY PROGRAMME CHECK-IN</div><h2>A clearer picture<br><em>of this month’s work.</em></h2><p>Bring centre registers and field updates together. Check what is on track, note what needs attention, and prepare an update your team can stand behind.</p><div class="actions"><button class="btn lime" onclick="go('signals')">See review points ↗</button><button class="btn" onclick="go('workflow')">How this works</button></div></div><div class="hero-art"><svg viewBox="0 0 260 160" fill="none"><circle cx="160" cy="80" r="61" stroke="#c6e896" stroke-opacity=".22"/><circle cx="160" cy="80" r="44" stroke="#c6e896" stroke-opacity=".29"/><circle cx="160" cy="80" r="27" stroke="#c6e896" stroke-opacity=".4"/><path d="M160 19a61 61 0 0 1 56 36" stroke="#c6e896" stroke-width="3.5" stroke-linecap="round"/><circle cx="160" cy="80" r="6" fill="#c6e896"/><path d="M0 128h39l21-16 19 11 25-33 20 11 22-34 20 16 21-23 23 12 30-27" stroke="#c6e896" stroke-width="1.6" stroke-linecap="round"/></svg></div></div>
+ <div class="hero">
+  <div class="hero-copy">
+   <div class="hero-kicker">EVIDENCE-FIRST MONTHLY CHECK-IN</div>
+   <h2>Make the work visible.<br><em>Make every number traceable.</em></h2>
+   <p>Bring centre registers and field observations together. See what moved, understand what needs checking, and prepare a monthly update your team can stand behind.</p>
+   <div class="actions">
+    <button class="btn lime" onclick="go('signals')">Review this period <span aria-hidden="true">↗</span></button>
+    <button class="btn" onclick="go('data')">＋ Add centre update</button>
+   </div>
+   <div class="hero-assurance"><span><i></i> Source-linked records</span><span><i></i> Human-reviewed reporting</span></div>
+  </div>
+  <aside class="hero-pulse" aria-label="Live reporting pulse calculated from the selected period's centre records">
+   <div class="pulse-head"><div><span>REPORTING PULSE</span><b id="heroPulsePeriod">November 2026</b></div><span class="pulse-window">SELECTED PERIOD</span></div>
+   <div class="pulse-main">
+    <div class="pulse-ring" id="heroPulseRing" style="--pulse:0%"><div><b id="heroPulseRate">0%</b><small>DELIVERY</small></div></div>
+    <div class="pulse-stats">
+     <div><span>Sessions held</span><b id="heroPulseHeld">0 <i>/ 0</i></b></div>
+     <div><span>Centres reporting</span><b id="heroPulseCentres">0</b></div>
+    </div>
+   </div>
+   <div class="pulse-foot"><span id="heroPulseCaption">Calculated from the visible centre register</span><b id="heroPulseStatus">NO REGISTER DATA</b></div>
+   <div class="pulse-legend"><i></i> Register-calculated activity <span>·</span> Not an outcome measure</div>
+  </aside>
+ </div>
  <div class="metrics" id="metrics"></div>
  <div class="grid2"><div class="panel"><div class="panel-head"><div><div class="panel-title">Sessions held against plan</div><div class="panel-sub">Sessions held compared with sessions planned at each centre</div></div><span class="tag">NOV 2026</span></div><div id="delivery" class="bars"></div><div class="footnote">ⓘ Delivery rate = completed sessions ÷ planned sessions. Centre-level demo data only.</div></div><div class="panel"><div class="panel-head"><div><div class="panel-title">Things to follow up</div><div class="panel-sub">Checks based on the sample register and field notes</div></div><button class="linkbtn" onclick="go('signals')">View all ↗</button></div><div id="signalPreview"></div></div></div>
  <div class="grid2"><div class="panel"><div class="panel-head"><div><div class="panel-title">Centre snapshot</div><div class="panel-sub">Records currently in this sample workspace</div></div><span class="status">3 SAMPLE CENTRES</span></div><div class="table-wrap"><table><thead><tr><th>Learning centre</th><th>Sessions</th><th>Reach entries</th><th>Attendance</th><th>Record status</th></tr></thead><tbody id="portfolio"></tbody></table></div></div><div class="panel"><div class="panel-head"><div><div class="panel-title">Latest field notes</div><div class="panel-sub">Short updates recorded by the team</div></div><button class="linkbtn" onclick="go('journal')">Open journal ↗</button></div><div id="latestNotes"></div></div></div>
