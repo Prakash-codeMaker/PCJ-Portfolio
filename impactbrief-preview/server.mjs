@@ -143,4 +143,27 @@ server.headersTimeout = 15_000;
 server.requestTimeout = 300_000;
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`ImpactBrief listening on port ${PORT}`);
+
+  // Explicit, one-deployment research execution path. The flag is enabled
+  // only for the authorised pilot and removed immediately after the run.
+  if (process.env.GHOSTCAP_AUTORUN === "1") {
+    console.log("GHOSTCAP_AUTORUN_STARTED");
+    const pilotUrl = new URL(`http://127.0.0.1:${PORT}/api/ghostcap-adversarial-pilot`);
+    pilotUrl.searchParams.set("ticket", process.env.GHOSTCAP_PILOT_TOKEN || "");
+    pilotUrl.searchParams.set("mode", "run");
+    ghostcapAdversarialHandler.fetch(new Request(pilotUrl))
+      .then(async response => {
+        const body = await response.text();
+        console.log(`GHOSTCAP_RESULT_STATUS ${response.status}`);
+        const chunks = body.match(/[\\s\\S]{1,1600}/g) || [body];
+        console.log(`GHOSTCAP_RESULT_CHUNKS ${chunks.length}`);
+        chunks.forEach((chunk, index) => {
+          console.log(`GHOSTCAP_RESULT_CHUNK ${index + 1}/${chunks.length} ${chunk}`);
+        });
+        console.log("GHOSTCAP_AUTORUN_FINISHED");
+      })
+      .catch(error => {
+        console.error("GHOSTCAP_AUTORUN_FAILED", error?.name || "Error");
+      });
+  }
 });
