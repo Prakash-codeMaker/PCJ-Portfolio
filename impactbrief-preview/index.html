@@ -131,27 +131,60 @@
 </section>
 </div></main></div>
 <div class="auth-gate" id="authGate">
- <div class="auth-card">
-  <div class="auth-mark">i</div><div class="eyebrow">IMPACTBRIEF WORKSPACE</div><h1 id="authTitle">Sign in to your workspace</h1><p id="authDescription">Your team's records are stored in a shared workspace.</p>
-  <div id="authError" class="auth-error" role="alert" aria-live="polite"></div>
-  <form id="loginForm" class="auth-form">
-   <label>Email address<input id="loginEmail" type="email" autocomplete="username" required maxlength="254"></label>
-   <label>Password<input id="loginPassword" type="password" autocomplete="current-password" required maxlength="200"></label>
-   <button class="btn primary" type="submit">Sign in</button><p class="auth-help">Access is invitation-only. Ask your workspace owner for an invitation link.</p>
-  </form>
-  <form id="setupForm" class="auth-form" hidden>
-   <label>Your name<input id="setupName" autocomplete="name" required maxlength="120"></label>
-   <label>Email address<input id="setupEmail" type="email" autocomplete="email" required maxlength="254"></label>
-   <label>Workspace name<input id="setupWorkspace" required maxlength="160" value="Community programme"></label>
-   <label>Password <span>At least 12 characters</span><input id="setupPassword" type="password" autocomplete="new-password" minlength="12" required maxlength="200"></label>
-   <button class="btn primary" type="submit">Create owner workspace</button>
-  </form>
-  <form id="acceptForm" class="auth-form" hidden>
-   <label>Your name<input id="acceptName" autocomplete="name" required maxlength="120"></label>
-   <label>Password <span>At least 12 characters</span><input id="acceptPassword" type="password" autocomplete="new-password" minlength="12" required maxlength="200"></label>
-   <button class="btn primary" type="submit">Accept invitation</button>
-  </form>
-  <div class="auth-footer"><span>Evidence first. Human accountable.</span><a href="https://impactbrief-groq-live.onrender.com/">Back to ImpactBrief</a></div>
+ <div class="auth-layout">
+  <section class="auth-showcase" aria-label="About ImpactBrief">
+   <div class="auth-brand">
+    <span class="auth-brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 17.5 9.1 6l3.2 6 2.4-3.8L20 18H4Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M7 20h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>
+    <span class="auth-brand-name">impact<span>brief</span><small>PROGRAMME INTELLIGENCE</small></span>
+   </div>
+   <div class="auth-showcase-copy">
+    <div class="auth-overline"><i></i> EVIDENCE-FIRST PROGRAMME REPORTING</div>
+    <h2>Make the work visible.<br><em>Keep the evidence close.</em></h2>
+    <p>Turn centre registers, field observations and follow-up actions into a clearer monthly picture—without losing the detail behind the numbers.</p>
+    <div class="auth-feature-list">
+     <div class="auth-feature"><span>01</span><div><b>Bring the evidence together</b><small>Registers, field notes and source references in one workspace.</small></div></div>
+     <div class="auth-feature"><span>02</span><div><b>See what needs attention</b><small>Transparent checks that point back to the underlying records.</small></div></div>
+     <div class="auth-feature"><span>03</span><div><b>Keep people in control</b><small>Human-reviewed reporting. AI can assist, never certify impact.</small></div></div>
+    </div>
+   </div>
+   <div class="auth-preview">
+    <div class="auth-preview-head"><div><span class="auth-preview-label">ILLUSTRATIVE WORKSPACE</span><b>Community reading programme</b></div><span class="auth-preview-period">NOV 2026</span></div>
+    <div class="auth-preview-metrics">
+     <div><small>Sessions delivered</small><b>89%</b><span>48 of 54 planned</span></div>
+     <div><small>Reach entries</small><b>194</b><span>Centre-reported total</span></div>
+     <div><small>Learning centres</small><b>03</b><span>Fictional sample data</span></div>
+    </div>
+    <div class="auth-preview-bottom">
+     <div class="auth-preview-bars" aria-hidden="true"><i style="height:54%"></i><i style="height:72%"></i><i style="height:63%"></i><i style="height:88%"></i><i style="height:76%"></i><i style="height:96%"></i><i style="height:81%"></i><i style="height:100%"></i><i style="height:89%"></i><i style="height:93%"></i><i style="height:77%"></i><i style="height:94%"></i></div>
+     <div class="auth-preview-note"><span class="auth-preview-dot"></span><span><b>Evidence trail stays visible</b><small>Every check links back to a record or field note.</small></span></div>
+    </div>
+   </div>
+   <div class="auth-showcase-foot"><span>Evidence first. Human accountable.</span><span>NO BLACK-BOX SCORES</span></div>
+  </section>
+  <div class="auth-card">
+   <div class="auth-card-top"><span class="auth-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M5 17.5 10 6l3.1 6 2.5-3.8L21 18H5Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M8 20h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span><span class="auth-card-label">YOUR PROGRAMME WORKSPACE</span></div>
+   <div class="eyebrow">IMPACTBRIEF WORKSPACE</div><h1 id="authTitle">Sign in to your workspace</h1><p id="authDescription">Your team's records are stored in a shared workspace.</p>
+   <div id="authError" class="auth-error" role="alert" aria-live="polite"></div>
+   <form id="loginForm" class="auth-form">
+    <label>Email address<input id="loginEmail" type="email" autocomplete="username" required maxlength="254"></label>
+    <label>Password<input id="loginPassword" type="password" autocomplete="current-password" required maxlength="200"></label>
+    <button class="btn primary" type="submit">Sign in <span aria-hidden="true">↗</span></button><p class="auth-help">Access is invitation-only. Ask your workspace owner for an invitation link.</p>
+   </form>
+   <form id="setupForm" class="auth-form" hidden>
+    <label>Your name<input id="setupName" autocomplete="name" required maxlength="120"></label>
+    <label>Email address<input id="setupEmail" type="email" autocomplete="email" required maxlength="254"></label>
+    <label>Workspace name<input id="setupWorkspace" required maxlength="160" value="Community programme"></label>
+    <label>Password <span>At least 12 characters</span><input id="setupPassword" type="password" autocomplete="new-password" minlength="12" required maxlength="200"></label>
+    <button class="btn primary" type="submit">Create owner workspace <span aria-hidden="true">↗</span></button>
+   </form>
+   <form id="acceptForm" class="auth-form" hidden>
+    <label>Your name<input id="acceptName" autocomplete="name" required maxlength="120"></label>
+    <label>Password <span>At least 12 characters</span><input id="acceptPassword" type="password" autocomplete="new-password" minlength="12" required maxlength="200"></label>
+    <button class="btn primary" type="submit">Accept invitation <span aria-hidden="true">↗</span></button>
+   </form>
+   <div class="auth-trust"><span><i></i> Secure workspace access</span><span>Role-based permissions</span></div>
+   <div class="auth-footer"><span>Evidence first. Human accountable.</span><a href="https://impactbrief-groq-live.onrender.com/">Back to ImpactBrief</a></div>
+  </div>
  </div>
 </div>
 <div class="modal-back" id="modalBack" role="dialog" aria-modal="true" aria-labelledby="modalTitle" onclick="if(event.target===this)closeModal()"><div class="modal"><div class="modal-head"><h3 id="modalTitle">New item</h3><button class="close" aria-label="Close dialog" onclick="closeModal()">×</button></div><div id="modalBody"></div></div></div>
