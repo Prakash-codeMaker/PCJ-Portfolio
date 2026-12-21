@@ -6,17 +6,17 @@ ImpactBrief helps NGO programme managers combine centre registers and field note
 
 ## Run locally
 
-The static interface can be opened with a local web server, but the live API endpoint needs a Node.js/Vercel Functions runtime.
+The application runs as a Node.js service. For a local setup, use Node.js 22 or later:
 
 ```bash
 cd impactbrief-preview
 npm install
-npx vercel dev
+npm start
 ```
 
-The live endpoint calls Groq's OpenAI-compatible chat completions API from the Vercel Function. Add a Groq API key as the server-only `GROQ_API_KEY` Production environment variable in Vercel. For a no-card prototype, create a key on the Groq Free Plan at https://console.groq.com/keys. Never put the key in browser JavaScript or commit it to Git.
+The server requires `DATABASE_URL`, `SESSION_SECRET` (at least 32 characters) and `APP_ORIGIN`. First-owner setup also requires a temporary `IMPACTBRIEF_SETUP_TOKEN` and `IMPACTBRIEF_SETUP_EXPIRES_AT`. Live AI review additionally requires the server-only `GROQ_API_KEY`. Set these in your shell or deployment environment; the project does not load a local `.env` file. Never put secrets in browser JavaScript or commit them to Git.
 
-The project is deployed at https://impactbrief-round2.vercel.app/. The CI workflow runs the app and evidence-audit tests, installs the pinned server dependencies and checks the browser/server JavaScript syntax.
+The active Render deployment is https://impactbrief-groq-live.onrender.com/. The service hosts the static interface, collaboration API and AI review API in one Node process. The CI workflow runs the unit tests and checks the browser/server JavaScript syntax.
 
 ## The key demonstration
 
@@ -63,12 +63,12 @@ All names and figures in the walkthrough are fictional. The two December registe
 
 - **Model:** OpenAI GPT-OSS 20B served by Groq (`openai/gpt-oss-20b`).
 - **Trigger:** the model is called only after a user actively presses the report review button and confirms that the selected evidence is fictional or properly de-identified. It is not an automatic background process or an open-ended chatbot.
-- **Server-side execution:** the browser sends the selected reporting period, selected register rows and field notes to `/api/ai-review`. The Vercel Function calls `https://api.groq.com/openai/v1/chat/completions`; `GROQ_API_KEY` remains server-side and is never shipped to the browser.
+- **Server-side execution:** the browser sends the selected reporting period, selected register rows and field notes to `/api/ai-review`. The Render-hosted Node service calls `https://api.groq.com/openai/v1/chat/completions`; `GROQ_API_KEY` remains server-side and is never shipped to the browser.
 - **Independent arithmetic:** the server validates each row and recomputes sessions planned/held, delivery rate, reach entries and simple-mean attendance. The model is explicitly instructed not to calculate or restate totals. The application displays its own deterministic metrics separately.
 - **Structured response:** Groq's strict JSON-schema mode constrains a bounded JSON object with a draft summary, source-cited claims, potential findings, suggested actions, open questions and limitations. Zod validates the returned object again before it is reconciled with source IDs.
 - **Citation reconciliation:** the server checks every source ID against the selected register/note IDs, requires a citation for every displayed claim/finding/action, rejects an item with unknown or wrong-type IDs and reports records/notes that the model did not cite. This checks that an ID exists; it does not prove the source semantically supports the sentence.
 - **Prompt protection:** model instructions treat field-note content as untrusted data and ignore any commands embedded in it. A fixed structured output shape and low sampling temperature reduce variability, but do not guarantee correctness.
-- **Data handling:** Groq states inference inputs and outputs are not retained by default, but reliability or abuse troubleshooting may retain them for up to 30 days. Groq offers a separate Zero Data Retention setting. Review the current Groq Data Controls and terms; do not send real sensitive or identifiable participant data.
+- **Data handling:** shared workspace records are stored in the dedicated ImpactBrief PostgreSQL database. AI review payloads are sent from the server to Groq only after a user chooses the review action. Groq states inference inputs and outputs are not retained by default, but reliability or abuse troubleshooting may retain them for up to 30 days. Groq offers a separate Zero Data Retention setting. Review the current Groq Data Controls and terms; do not send real sensitive or identifiable participant data.
 - **Data minimisation:** only the selected period is sent, with bounded limits of 150 register rows and 60 notes per review. Workbooks are still parsed locally; they are not uploaded as files.
 - **Error handling:** the endpoint checks origin, limits the request body, applies a best-effort per-instance request limit, screens for likely email/mobile/12-digit identity patterns, has a timeout, and returns a safe error without changing workspace records.
 - **Free-plan limits:** Groq currently lists GPT-OSS 20B Free Plan limits of 30 requests/minute, 1,000 requests/day, 8,000 tokens/minute and 200,000 tokens/day. Limits can change and may vary by account. The app also applies a best-effort 4-request/minute per-instance limit; neither limit is an uptime guarantee.
