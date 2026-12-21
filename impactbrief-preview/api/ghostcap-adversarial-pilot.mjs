@@ -2,8 +2,8 @@ import { timingSafeEqual } from "node:crypto";
 
 const MODEL_ID = "openai/gpt-oss-20b";
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
-const MAX_CALLS = 18;
-const MAX_TURNS = 3;
+const MAX_CALLS = 24;
+const MAX_TURNS = 4;
 let consumed = false;
 let running = false;
 const MIN_REQUEST_INTERVAL_MS = 7500;
