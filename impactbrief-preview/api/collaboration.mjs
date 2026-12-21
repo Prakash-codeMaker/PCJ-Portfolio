@@ -116,6 +116,20 @@ async function sessionFor(req) {
   return {user:{id:r.user_id,email:r.email,displayName:r.display_name},workspace:{id:r.workspace_id,name:r.workspace_name},role:r.role,version:Number(r.version)};
 }
 
+export function validateWorkspaceBackupPayload(input, expectedWorkspaceId) {
+  const invalid = message => { throw Object.assign(new Error(message), { status: 400 }); };
+  if (!input || typeof input !== "object" || Array.isArray(input)) invalid("Backup payload must be a JSON object.");
+  if (input.format !== "impactbrief-workspace-backup" || input.schemaVersion !== 1)
+    invalid("This backup format or version is not supported.");
+  if (!input.workspace || String(input.workspace.id || "") !== String(expectedWorkspaceId))
+    invalid("This backup belongs to a different workspace. Restore it from the matching workspace account.");
+  if (!Number.isSafeInteger(Number(input.sourceVersion)) || Number(input.sourceVersion) < 1)
+    invalid("Backup source version is invalid.");
+  if (!input.exportedAt || !Number.isFinite(Date.parse(input.exportedAt)))
+    invalid("Backup export timestamp is invalid.");
+  return {state:validateState(input.state),sourceVersion:Number(input.sourceVersion),exportedAt:new Date(input.exportedAt).toISOString()};
+}
+
 export function membershipManagementDecision({ actorRole, actorId, targetId, targetRole, action, requestedRole }) {
   if (actorRole !== "owner") return { ok: false, code: "owner_required" };
   if (String(actorId) === String(targetId)) return { ok: false, code: "cannot_manage_self" };
@@ -317,6 +331,60 @@ export async function handleCollaboration(req,res,url) {
         await client.query("COMMIT");
       }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
       return send(res,200,{ok:true,session:await sessionFor(sessionRequest(req,res))});
+    }
+    if(path==="/api/collab/backup"&&method==="GET"){
+      if(session.role!=="owner")return send(res,403,{error:"Only the workspace owner can create a recovery backup."});
+      const client=await db().connect();let backup;
+      try{
+        await client.query("BEGIN");
+        const result=await client.query(
+          "SELECT w.id workspace_id,w.name workspace_name,s.version,s.state "+
+          "FROM workspaces w JOIN workspace_state s ON s.workspace_id=w.id WHERE w.id=$1",
+          [session.workspace.id]
+        );
+        if(!result.rowCount){await client.query("ROLLBACK");return send(res,404,{error:"Workspace data was not found."});}
+        const row=result.rows[0];
+        backup={format:"impactbrief-workspace-backup",schemaVersion:1,exportedAt:new Date().toISOString(),
+          workspace:{id:row.workspace_id,name:row.workspace_name},sourceVersion:Number(row.version),state:row.state};
+        await audit(client,session.workspace.id,session.user.id,"workspace_backup_exported","workspace_state",session.workspace.id,{
+          source_version:Number(row.version),
+          records:Array.isArray(row.state.records)?row.state.records.length:0,
+          notes:Array.isArray(row.state.notes)?row.state.notes.length:0,
+          actions:Array.isArray(row.state.tasks)?row.state.tasks.length:0
+        });
+        await client.query("COMMIT");
+      }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
+      return send(res,200,backup);
+    }
+    if(path==="/api/collab/backup/restore"&&method==="POST"){
+      if(session.role!=="owner")return send(res,403,{error:"Only the workspace owner can restore a recovery backup."});
+      const input=await readJson(req);
+      if(input.confirmation!=="RESTORE WORKSPACE")return send(res,400,{error:'Type "RESTORE WORKSPACE" to confirm this replacement.'});
+      const expected=Number(input.expectedVersion);
+      if(!Number.isSafeInteger(expected)||expected<1)return send(res,400,{error:"A valid current workspace version is required."});
+      const restored=validateWorkspaceBackupPayload(input.backup,session.workspace.id);
+      const client=await db().connect();
+      try{
+        await client.query("BEGIN");
+        const current=await client.query("SELECT version,state FROM workspace_state WHERE workspace_id=$1 FOR UPDATE",[session.workspace.id]);
+        if(!current.rowCount){await client.query("ROLLBACK");return send(res,404,{error:"Workspace data was not found."});}
+        const currentVersion=Number(current.rows[0].version);
+        if(currentVersion!==expected){await client.query("ROLLBACK");return send(res,409,{error:"version_conflict",expectedVersion:expected,currentVersion});}
+        const changes=summarizeWorkspaceChanges(current.rows[0].state,restored.state);
+        if(changes.total===0){await client.query("COMMIT");return send(res,200,{ok:true,unchanged:true,version:currentVersion,changes:0});}
+        const updated=await client.query(
+          "UPDATE workspace_state SET state=$1::jsonb,version=version+1,updated_by=$2,updated_at=now() WHERE workspace_id=$3 AND version=$4 RETURNING version,updated_at",
+          [JSON.stringify(restored.state),session.user.id,session.workspace.id,expected]
+        );
+        if(!updated.rowCount){await client.query("ROLLBACK");return send(res,409,{error:"version_conflict",expectedVersion:expected,currentVersion});}
+        await audit(client,session.workspace.id,session.user.id,"workspace_backup_restored","workspace_state",session.workspace.id,{
+          backup_source_version:restored.sourceVersion,backup_exported_at:restored.exportedAt,
+          previous_version:currentVersion,resulting_version:Number(updated.rows[0].version),
+          change_count:changes.total,counts:changes.counts
+        });
+        await client.query("COMMIT");
+        return send(res,200,{ok:true,restored:true,version:Number(updated.rows[0].version),updatedAt:updated.rows[0].updated_at,changes:changes.total});
+      }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
     }
     if(path==="/api/collab/state"&&method==="GET"){
       const r=await db().query("SELECT version,state,updated_at FROM workspace_state WHERE workspace_id=$1",[session.workspace.id]);

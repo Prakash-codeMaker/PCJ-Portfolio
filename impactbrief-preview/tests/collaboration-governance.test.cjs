@@ -54,3 +54,52 @@ test("owner can remove a non-owner member", () => {
     targetRole: "editor", action: "remove"
   }), { ok: true });
 });
+
+
+let validateWorkspaceBackupPayload;
+
+test("load the same-workspace backup validator", async () => {
+  const module = await import("../api/collaboration.mjs");
+  validateWorkspaceBackupPayload = module.validateWorkspaceBackupPayload;
+  assert.equal(typeof validateWorkspaceBackupPayload, "function");
+});
+
+test("valid workspace recovery payload is accepted for its original workspace", () => {
+  const backup = {
+    format: "impactbrief-workspace-backup",
+    schemaVersion: 1,
+    exportedAt: "2026-12-21T05:00:00.000Z",
+    workspace: { id: "11111111-1111-4111-8111-111111111111", name: "Sample workspace" },
+    sourceVersion: 7,
+    state: { records: [], notes: [], tasks: [], review: null }
+  };
+  const result = validateWorkspaceBackupPayload(backup, backup.workspace.id);
+  assert.equal(result.sourceVersion, 7);
+  assert.deepEqual(result.state, { version: 5, records: [], notes: [], tasks: [], review: null });
+});
+
+test("workspace backup cannot be restored into a different workspace", () => {
+  const backup = {
+    format: "impactbrief-workspace-backup", schemaVersion: 1,
+    exportedAt: "2026-12-21T05:00:00.000Z",
+    workspace: { id: "11111111-1111-4111-8111-111111111111", name: "A" },
+    sourceVersion: 1,
+    state: { records: [], notes: [], tasks: [], review: null }
+  };
+  assert.throws(
+    () => validateWorkspaceBackupPayload(backup, "22222222-2222-4222-8222-222222222222"),
+    error => error.status === 400 && /different workspace/.test(error.message)
+  );
+});
+
+test("backup validator rejects unknown versions and invalid workspace state", () => {
+  const base = {
+    format: "impactbrief-workspace-backup", schemaVersion: 1,
+    exportedAt: "2026-12-21T05:00:00.000Z",
+    workspace: { id: "11111111-1111-4111-8111-111111111111", name: "A" },
+    sourceVersion: 1,
+    state: { records: [], notes: [], tasks: [], review: null }
+  };
+  assert.throws(() => validateWorkspaceBackupPayload({ ...base, schemaVersion: 99 }, base.workspace.id), error => error.status === 400);
+  assert.throws(() => validateWorkspaceBackupPayload({ ...base, state: { records: "not-an-array", notes: [], tasks: [] } }, base.workspace.id), error => error.status === 422);
+});

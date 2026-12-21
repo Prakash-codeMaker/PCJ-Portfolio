@@ -182,6 +182,11 @@ async function loadTeam(){
     $("inviteRole").disabled=$("inviteButton").disabled;
     const adminOption=$("inviteRole").querySelector('option[value="admin"]');
     if(adminOption)adminOption.disabled=collaboration.role!=="owner";
+    $("backupDownloadButton").disabled=!isOwner;
+    $("restoreBackupFile").disabled=!isOwner;
+    $("restoreBackupPassphrase").disabled=!isOwner;
+    $("restoreConfirmation").disabled=!isOwner;
+    $("backupRestoreButton").disabled=!isOwner||!selectedRecoveryFile;
   }catch(error){$("teamMembers").textContent=error.message;}
 }
 async function switchWorkspace(){
@@ -212,6 +217,86 @@ async function removeWorkspaceMember(memberId){
     toast("Member removed from this workspace.");
     await loadTeam();
   }catch(error){toast(error.message);}
+}
+const BACKUP_FORMAT="impactbrief-encrypted-workspace-backup";
+const BACKUP_AAD="ImpactBrief encrypted workspace backup v1";
+const BACKUP_ITERATIONS=600000;
+let selectedRecoveryFile=null;
+function backupStatus(message,isError=false){const el=$("backupStatus");el.textContent=message||"";el.className="backup-status"+(isError?" error":"");}
+function bytesToBase64(bytes){let binary="";for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));return btoa(binary);}
+function base64ToBytes(value){if(typeof value!=="string"||value.length>8_000_000)throw new Error("Encrypted backup contains an invalid field.");const binary=atob(value),bytes=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);return bytes;}
+async function deriveBackupKey(passphrase,salt,usage){
+ const material=await crypto.subtle.importKey("raw",new TextEncoder().encode(passphrase),"PBKDF2",false,["deriveKey"]);
+ return crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:BACKUP_ITERATIONS,hash:"SHA-256"},material,{name:"AES-GCM",length:256},false,[usage]);
+}
+async function encryptWorkspaceBackup(backup,passphrase){
+ const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),key=await deriveBackupKey(passphrase,salt,"encrypt");
+ const plaintext=new TextEncoder().encode(JSON.stringify(backup));
+ const ciphertext=await crypto.subtle.encrypt({name:"AES-GCM",iv,additionalData:new TextEncoder().encode(BACKUP_AAD),tagLength:128},key,plaintext);
+ return {format:BACKUP_FORMAT,schemaVersion:1,cipher:"AES-256-GCM",kdf:"PBKDF2-SHA256",iterations:BACKUP_ITERATIONS,salt:bytesToBase64(salt),iv:bytesToBase64(iv),ciphertext:bytesToBase64(new Uint8Array(ciphertext))};
+}
+async function decryptWorkspaceBackup(envelope,passphrase){
+ if(!envelope||envelope.format!==BACKUP_FORMAT||envelope.schemaVersion!==1||envelope.cipher!=="AES-256-GCM"||envelope.kdf!=="PBKDF2-SHA256"||envelope.iterations!==BACKUP_ITERATIONS)
+  throw new Error("This is not a supported ImpactBrief encrypted recovery file.");
+ const salt=base64ToBytes(envelope.salt),iv=base64ToBytes(envelope.iv),ciphertext=base64ToBytes(envelope.ciphertext);
+ if(salt.length!==16||iv.length!==12||ciphertext.length<16||ciphertext.length>5*1024*1024)throw new Error("Encrypted recovery file failed its size or format checks.");
+ const key=await deriveBackupKey(passphrase,salt,"decrypt");let plaintext;
+ try{plaintext=await crypto.subtle.decrypt({name:"AES-GCM",iv,additionalData:new TextEncoder().encode(BACKUP_AAD),tagLength:128},key,ciphertext);}
+ catch{throw new Error("Decryption failed. Check the passphrase and file integrity.");}
+ let backup;try{backup=JSON.parse(new TextDecoder().decode(plaintext));}catch{throw new Error("Decrypted backup is not valid JSON.");}
+ if(backup?.format!=="impactbrief-workspace-backup"||backup.schemaVersion!==1)throw new Error("The decrypted file is not a supported workspace backup.");
+ return backup;
+}
+function saveEncryptedFile(envelope){
+ const blob=new Blob([JSON.stringify(envelope,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),anchor=document.createElement("a");
+ anchor.href=url;anchor.download="impactbrief-encrypted-backup-"+new Date().toISOString().slice(0,10)+".json";
+ document.body.appendChild(anchor);anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+async function downloadEncryptedWorkspaceBackup(){
+ if(collaboration.role!=="owner"){backupStatus("Only the workspace owner can create this backup.",true);return;}
+ const passphrase=$("backupPassphrase").value,confirm=$("backupPassphraseConfirm").value;
+ if(passphrase.length<16){backupStatus("Use a backup passphrase of at least 16 characters.",true);return;}
+ if(passphrase!==confirm){backupStatus("The two passphrases do not match.",true);return;}
+ if(!globalThis.crypto?.subtle){backupStatus("This browser does not support secure encryption. Use a current browser over HTTPS.",true);return;}
+ const button=$("backupDownloadButton");button.disabled=true;
+ try{
+  backupStatus("Preparing workspace data and encrypting it in this browser…");
+  const backup=await collabRequest("/api/collab/backup",{method:"GET",headers:{}});
+  const encrypted=await encryptWorkspaceBackup(backup,passphrase);saveEncryptedFile(encrypted);
+  $("backupPassphrase").value="";$("backupPassphraseConfirm").value="";
+  backupStatus("Encrypted backup downloaded. Keep the file and passphrase separately; neither is stored by ImpactBrief.");
+ }catch(error){backupStatus(error.message,true);}finally{button.disabled=false;}
+}
+function selectWorkspaceRecoveryFile(input){
+ selectedRecoveryFile=input.files?.[0]||null;
+ $("backupRestoreButton").disabled=!selectedRecoveryFile||collaboration.role!=="owner";
+ backupStatus(selectedRecoveryFile?"Selected "+selectedRecoveryFile.name+". Enter its passphrase and the confirmation phrase to restore.":"No recovery file selected.");
+}
+async function restoreEncryptedWorkspaceBackup(){
+ if(collaboration.role!=="owner"){backupStatus("Only the workspace owner can restore a backup.",true);return;}
+ const file=selectedRecoveryFile,passphrase=$("restoreBackupPassphrase").value;
+ if(!file){backupStatus("Choose an encrypted recovery file first.",true);return;}
+ if(file.size>7*1024*1024){backupStatus("Recovery file is larger than 7 MB.",true);return;}
+ if(passphrase.length<16){backupStatus("Enter the backup passphrase (at least 16 characters).",true);return;}
+ if($("restoreConfirmation").value.trim()!=="RESTORE WORKSPACE"){backupStatus('Type exactly "RESTORE WORKSPACE" to confirm replacement of shared records.',true);return;}
+ if(!window.confirm("Restore this file over the current shared registers, field notes, follow-up actions and review metadata? This cannot be undone from inside ImpactBrief."))return;
+ const button=$("backupRestoreButton");button.disabled=true;
+ try{
+  backupStatus("Decrypting and validating the recovery file…");
+  const envelope=JSON.parse(await file.text()),backup=await decryptWorkspaceBackup(envelope,passphrase);
+  const restored=await collabRequest("/api/collab/backup/restore",{method:"POST",body:JSON.stringify({backup,expectedVersion:collaboration.version,confirmation:"RESTORE WORKSPACE"})});
+  $("restoreBackupPassphrase").value="";$("restoreConfirmation").value="";$("restoreBackupFile").value="";selectedRecoveryFile=null;
+  if(restored.unchanged){backupStatus("The backup matches the current shared records. No changes were needed.");return;}
+  const checked=ImpactBriefCore.validateWorkspace(backup.state);
+  if(!checked.ok)throw new Error(checked.errors.slice(0,3).join(" "));
+  collaboration.hydrating=true;state=checked.workspace;reviewed=Boolean(state.review);collaboration.version=restored.version;
+  localStorage.setItem("impactbrief_v5",JSON.stringify(state));all();collaboration.hydrating=false;
+  backupStatus("Workspace restored successfully. Shared version "+restored.version+" is now active; the restore was recorded in the audit history.");
+  collabMessage("Recovery completed · shared workspace version "+restored.version+".");
+ }catch(error){
+  backupStatus(error.message,true);
+  if(error.message.includes("version_conflict"))backupStatus("The workspace changed after this page loaded. Reload the latest shared version, then retry the restore.",true);
+ }finally{button.disabled=!selectedRecoveryFile||collaboration.role!=="owner";}
 }
 async function createWorkspaceInvite(){
   $("inviteResult").textContent="";

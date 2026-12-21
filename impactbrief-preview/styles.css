@@ -674,3 +674,21 @@ input,select,textarea{max-width:100%}
 .danger-link{color:#a14f46}
 .team-member-main{min-width:150px;flex:1}
 @media(max-width:680px){.team-member{align-items:flex-start;flex-direction:column}.member-controls{width:100%;justify-content:flex-start}.workspace-switch-panel .actions{align-items:stretch;flex-direction:column}.workspace-switch-panel .form{max-width:none!important;width:100%}}
+
+
+/* Owner-only encrypted workspace backup and restore panel */
+.recovery-panel{margin-top:13px}
+.recovery-explainer{padding:13px 15px;border:1px solid #e2eae2;border-radius:10px;background:#f8faf8;color:#66766a;font-size:10px;line-height:1.75}
+.recovery-explainer b{color:#38543e}
+.recovery-explainer p{margin:5px 0 0}
+.recovery-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.recovery-card{padding:14px;border:1px solid #e5ebe5;border-radius:11px;background:#fbfcfb}
+.recovery-card>b{display:block;margin-bottom:10px;color:#365341;font-size:10px}
+.recovery-card .field{margin-top:9px}
+.recovery-card .form{width:100%}
+.recovery-card button{margin-top:10px}
+.recovery-warning{margin:12px 0 0;color:#92704c;font-size:9px;line-height:1.7}
+.backup-status{margin-top:10px;padding:9px 11px;border-radius:8px;background:#f2f7f1;color:#4c6c50;font-size:10px;line-height:1.6}
+.backup-status:empty{display:none}
+.backup-status.error{background:#fff4f1;color:#9a4c40}
+@media(max-width:760px){.recovery-grid{grid-template-columns:1fr}}

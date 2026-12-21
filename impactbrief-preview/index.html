@@ -97,6 +97,31 @@
   </div>
  </div>
  <div class="panel"><div class="panel-head"><div><div class="panel-title">Workspace members</div><div class="panel-sub">The owner can adjust administrator, editor and viewer access or remove a member.</div></div><button class="linkbtn" onclick="loadTeam()">Refresh ↻</button></div><div id="teamMembers" class="team-list"><div class="empty">Sign in to load workspace members.</div></div></div>
+ <div class="panel recovery-panel">
+  <div class="panel-head"><div><div class="panel-title">Encrypted backup & recovery</div><div class="panel-sub">Create an offline, passphrase-protected copy of this workspace's programme records.</div></div><span class="status">OWNER ONLY</span></div>
+  <div class="recovery-explainer">
+   <b>What this file contains</b>
+   <p>Centre register rows, complete field notes, follow-up actions, and human review metadata for this workspace. The file is encrypted in your browser with AES-256-GCM before it is downloaded. ImpactBrief never receives or stores the backup passphrase.</p>
+   <p><b>What it does not contain:</b> user accounts, password hashes, memberships, invitations, audit history, database schema or AI review results. Use a Neon database snapshot for full database rollback. This file can restore records only into the same workspace ID.</p>
+  </div>
+  <div class="recovery-grid">
+   <div class="recovery-card">
+    <b>1 · Create encrypted backup</b>
+    <div class="field"><label for="backupPassphrase">Backup passphrase</label><input class="form" id="backupPassphrase" type="password" autocomplete="new-password" minlength="16" maxlength="200" placeholder="At least 16 characters"></div>
+    <div class="field"><label for="backupPassphraseConfirm">Confirm passphrase</label><input class="form" id="backupPassphraseConfirm" type="password" autocomplete="new-password" minlength="16" maxlength="200" placeholder="Enter it again"></div>
+    <button class="btn primary" id="backupDownloadButton" type="button" onclick="downloadEncryptedWorkspaceBackup()" disabled>↓ Download encrypted backup</button>
+   </div>
+   <div class="recovery-card">
+    <b>2 · Restore from encrypted backup</b>
+    <div class="field"><label for="restoreBackupFile">Recovery file</label><input class="form" id="restoreBackupFile" type="file" accept=".json,application/json" onchange="selectWorkspaceRecoveryFile(this)" disabled></div>
+    <div class="field"><label for="restoreBackupPassphrase">Backup passphrase</label><input class="form" id="restoreBackupPassphrase" type="password" autocomplete="current-password" minlength="16" maxlength="200" placeholder="Enter the passphrase" disabled></div>
+    <div class="field"><label for="restoreConfirmation">Type RESTORE WORKSPACE to confirm</label><input class="form" id="restoreConfirmation" type="text" autocomplete="off" placeholder="RESTORE WORKSPACE" disabled></div>
+    <button class="btn" id="backupRestoreButton" type="button" onclick="restoreEncryptedWorkspaceBackup()" disabled>Restore shared workspace</button>
+   </div>
+  </div>
+  <p class="recovery-warning">Restoring replaces the shared registers, notes, actions and review metadata. It does not change member access. A stale workspace version is rejected. Store the encrypted file somewhere separate from the laptop and keep its passphrase separately; losing either may make recovery impossible.</p>
+  <div id="backupStatus" class="backup-status" role="status" aria-live="polite">Sign in as workspace owner to create or restore a backup.</div>
+ </div>
  <div class="panel" style="margin-top:13px"><div class="panel-head"><div><div class="panel-title">Recent audit events</div><div class="panel-sub">Audit metadata does not contain register or participant content.</div></div></div><div id="teamAudit" class="team-list"><div class="empty">Audit history is visible to owners and administrators.</div></div></div>
 </section>
 </div></main></div>
