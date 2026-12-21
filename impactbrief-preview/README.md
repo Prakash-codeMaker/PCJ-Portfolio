@@ -116,3 +116,13 @@ The model can miss a contradiction, misread an observation, overstate a source, 
 ## Prototype status
 
 This is a functional, invitation-only multi-user prototype with shared PostgreSQL workspaces, server-enforced roles, versioned synchronisation and audit metadata, alongside the live user-triggered AI evidence-review endpoint. It remains a controlled-testing release, not a production NGO MIS, independent verification service, impact evaluation or replacement for programme-manager judgement.
+
+
+## Walkthrough requests and prospect inbox
+
+- The public landing page includes an organisation-level walkthrough request form. It intentionally collects no phone numbers, participant details, case narratives or uploaded files.
+- Requests require same-origin submission, explicit contact consent, bounded field validation, a honeypot and a best-effort per-IP rate limit. No prospect data is sent to an AI provider.
+- Public requests are stored in the `public_enquiries` table. The first account created through the one-time owner bootstrap is also registered in `platform_admins`; only that platform administrator can view or update the global prospect inbox. Ordinary workspace owners and administrators cannot see other organisations' enquiries.
+- The platform administrator can mark requests new, reviewing, qualified, contacted, not a fit or closed, and add private internal notes. Changes are added to the current workspace's metadata-only audit history.
+- The scheduled logical backup includes `platform_admins` and `public_enquiries`. The additive schema change is documented in `migrations/001_public_enquiries.sql`.
+- Form submission gives an on-screen confirmation. It does not imply email delivery or automatic calendar booking; the platform administrator reviews the request and follows up using the supplied work email.

@@ -9,6 +9,7 @@ const Core = createRequire(import.meta.url)("../core.js");
 const COOKIE = "__Host-impactbrief_session";
 const TTL = 7 * 24 * 60 * 60 * 1000;
 const loginAttempts = new Map();
+const publicEnquiryAttempts = new Map();
 let pool;
 
 function db() {
@@ -56,16 +57,58 @@ function readCookie(req) {
 function sameOrigin(req) {
   return !!origin() && String(req.headers.origin||"")===origin() && req.headers["sec-fetch-site"]!=="cross-site";
 }
-async function readJson(req) {
+async function readJson(req,maxBytes=5*1024*1024) {
   const chunks=[]; let size=0;
   for await(const chunk of req){
     size+=chunk.length;
-    if(size>5*1024*1024) throw Object.assign(new Error("Request body is too large."),{status:413});
+    if(size>maxBytes) throw Object.assign(new Error("Request body is too large."),{status:413});
     chunks.push(chunk);
   }
   try{return JSON.parse(Buffer.concat(chunks).toString("utf8")||"{}");}
   catch{throw Object.assign(new Error("Invalid JSON body."),{status:400});}
 }
+const ENQUIRY_STATUSES = ["new","reviewing","qualified","contacted","not_fit","closed"];
+const ENQUIRY_ORG_TYPES = ["ngo","foundation","csr","government","social_enterprise","other"];
+const ENQUIRY_SCALES = ["1-5","6-20","21-50","51+","not_sure"];
+const ENQUIRY_CADENCES = ["monthly","quarterly","mixed","manual","other"];
+const ENQUIRY_NEEDS = ["reporting","evidence_quality","team_coordination","outcomes","governance","other"];
+const ENQUIRY_TIMELINES = ["exploring","within_3_months","within_6_months","later"];
+const cleanText = (value,max) => String(value??"").trim().replace(/\s+/g," ").slice(0,max);
+export function validatePublicEnquiry(input) {
+  const invalid = message => { throw Object.assign(new Error(message), { status: 400 }); };
+  if(!input||typeof input!=="object"||Array.isArray(input)) invalid("Complete the required fields.");
+  const fullName=cleanText(input.fullName,120),workEmail=emailOf(input.workEmail);
+  const organization=cleanText(input.organization,160),jobTitle=cleanText(input.jobTitle,100);
+  if(!fullName||String(input.fullName).trim().length>120) invalid("Enter your name (up to 120 characters).");
+  if(!validEmail(workEmail)) invalid("Enter a valid work email address.");
+  if(!organization||String(input.organization).trim().length>160) invalid("Enter your organisation name (up to 160 characters).");
+  if(String(input.jobTitle||"").trim().length>100) invalid("Your role must be 100 characters or fewer.");
+  if(!ENQUIRY_ORG_TYPES.includes(input.organizationType)) invalid("Choose a valid organisation type.");
+  if(!ENQUIRY_SCALES.includes(input.programmeScale)) invalid("Choose an approximate programme scale.");
+  if(!ENQUIRY_CADENCES.includes(input.reportingFrequency)) invalid("Choose a reporting frequency.");
+  if(!ENQUIRY_NEEDS.includes(input.primaryNeed)) invalid("Choose the area where your team needs the most help.");
+  if(!ENQUIRY_TIMELINES.includes(input.timeline)) invalid("Choose a planning timeframe.");
+  if(input.consent!==true) invalid("Please agree that ImpactBrief may use these details to respond to your request.");
+  return {fullName,workEmail,organization,jobTitle,organizationType:input.organizationType,
+    programmeScale:input.programmeScale,reportingFrequency:input.reportingFrequency,
+    primaryNeed:input.primaryNeed,timeline:input.timeline};
+}
+export function validateEnquiryUpdate(input) {
+  const invalid = message => { throw Object.assign(new Error(message), { status: 400 }); };
+  if(!input||typeof input!=="object"||Array.isArray(input)) invalid("Choose a valid request update.");
+  if(!ENQUIRY_STATUSES.includes(input.status)) invalid("Choose a valid enquiry status.");
+  if(typeof input.internalNotes!=="string"||input.internalNotes.length>2000) invalid("Internal notes must be 2,000 characters or fewer.");
+  return {status:input.status,internalNotes:input.internalNotes.trim()};
+}
+function checkPublicEnquiryRate(req) {
+  const ip=String(req.headers["x-forwarded-for"]||"unknown").split(",")[0].trim().slice(0,80)||"unknown",now=Date.now();
+  const recent=(publicEnquiryAttempts.get(ip)||[]).filter(timestamp=>now-timestamp<60*60*1000);
+  if(recent.length>=5){publicEnquiryAttempts.set(ip,recent);return false;}
+  recent.push(now);publicEnquiryAttempts.set(ip,recent);
+  if(publicEnquiryAttempts.size>1500)for(const [key,values] of publicEnquiryAttempts){if(!values.some(timestamp=>now-timestamp<60*60*1000))publicEnquiryAttempts.delete(key);if(publicEnquiryAttempts.size<=1200)break;}
+  return true;
+}
+
 async function hashPassword(password) {
   const salt=randomBytes(16);
   const value=Buffer.from(await scrypt(password,salt,64,{N:16384,r:8,p:1,maxmem:64*1024*1024}));
@@ -104,7 +147,7 @@ async function sessionFor(req) {
   const token=readCookie(req);
   if(!token||token.length>200)return null;
   const result=await db().query(
-    "SELECT u.id user_id,u.email,u.display_name,w.id workspace_id,w.name workspace_name,m.role,ws.version "+
+    "SELECT u.id user_id,u.email,u.display_name,w.id workspace_id,w.name workspace_name,m.role,ws.version,EXISTS(SELECT 1 FROM platform_admins pa WHERE pa.user_id=u.id) platform_admin "+
     "FROM app_sessions s JOIN app_users u ON u.id=s.user_id AND u.disabled_at IS NULL "+
     "JOIN workspace_memberships m ON m.workspace_id=s.workspace_id AND m.user_id=u.id "+
     "JOIN workspaces w ON w.id=m.workspace_id JOIN workspace_state ws ON ws.workspace_id=w.id "+
@@ -113,16 +156,18 @@ async function sessionFor(req) {
   );
   if(!result.rowCount)return null;
   const r=result.rows[0];
-  return {user:{id:r.user_id,email:r.email,displayName:r.display_name},workspace:{id:r.workspace_id,name:r.workspace_name},role:r.role,version:Number(r.version)};
+  return {user:{id:r.user_id,email:r.email,displayName:r.display_name},workspace:{id:r.workspace_id,name:r.workspace_name},role:r.role,version:Number(r.version),platformAdmin:Boolean(r.platform_admin)};
 }
 
 export const LOGICAL_BACKUP_TABLES = [
   { name: "app_users", order: "id" },
+  { name: "platform_admins", order: "user_id" },
   { name: "workspaces", order: "id" },
   { name: "workspace_memberships", order: "workspace_id,user_id" },
   { name: "workspace_state", order: "workspace_id" },
   { name: "workspace_invitations", order: "id" },
-  { name: "workspace_audit_events", order: "id" }
+  { name: "workspace_audit_events", order: "id" },
+  { name: "public_enquiries", order: "submitted_at,id" }
 ];
 
 async function buildLogicalDatabaseBackup() {
@@ -265,6 +310,7 @@ async function bootstrap(res,input) {
     if(count.rows[0].count!==0){await client.query("ROLLBACK");return send(res,409,{error:"Initial setup has already been completed. Sign in instead."});}
     const u=await client.query("INSERT INTO app_users(email,display_name,password_hash) VALUES($1,$2,$3) RETURNING id,email,display_name",[email,displayName,password]);
     user=u.rows[0];
+    await client.query("INSERT INTO platform_admins(user_id) VALUES($1)",[user.id]);
     const w=await client.query("INSERT INTO workspaces(name,created_by) VALUES($1,$2) RETURNING id,name",[workspaceName,user.id]);
     workspace=w.rows[0];
     await client.query("INSERT INTO workspace_memberships(workspace_id,user_id,role) VALUES($1,$2,'owner')",[workspace.id,user.id]);
@@ -273,7 +319,7 @@ async function bootstrap(res,input) {
     await createSession(client,user.id,workspace.id,res);
     await client.query("COMMIT");
   }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
-  return send(res,201,{ok:true,session:{user:{id:user.id,email:user.email,displayName:user.display_name},workspace:{id:workspace.id,name:workspace.name},role:"owner",version:1}});
+  return send(res,201,{ok:true,session:{user:{id:user.id,email:user.email,displayName:user.display_name},workspace:{id:workspace.id,name:workspace.name},role:"owner",version:1,platformAdmin:true}});
 }
 async function signIn(req,res,input) {
   if(!checkLoginRate(req))return send(res,429,{error:"Too many sign-in attempts. Try again in 15 minutes."});
@@ -358,6 +404,19 @@ export async function handleCollaboration(req,res,url) {
       return send(res,200,{setupRequired:!r.rows[0].has_users,invitationOnly:true});
     }
     if(path==="/api/collab/health"&&method==="GET"){await db().query("SELECT 1");return send(res,200,{status:"ok",database:"connected"});}
+    if(path==="/api/collab/public-enquiries"&&method==="POST"){
+      if(!sameOrigin(req))return send(res,403,{error:"Cross-origin requests are not allowed."});
+      if(!checkPublicEnquiryRate(req))return send(res,429,{error:"Too many walkthrough requests from this connection. Please try again later."},{"retry-after":"3600"});
+      const input=await readJson(req,12000);
+      if(cleanText(input.website,200))return send(res,202,{ok:true});
+      const enquiry=validatePublicEnquiry(input);
+      const result=await db().query(
+        "INSERT INTO public_enquiries(full_name,work_email,organization,job_title,organization_type,programme_scale,reporting_frequency,primary_need,timeline,consented_at) "+
+        "VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,now()) RETURNING id",
+        [enquiry.fullName,enquiry.workEmail,enquiry.organization,enquiry.jobTitle,enquiry.organizationType,enquiry.programmeScale,enquiry.reportingFrequency,enquiry.primaryNeed,enquiry.timeline]
+      );
+      return send(res,201,{ok:true,reference:result.rows[0].id});
+    }
     if(["POST","PUT","PATCH","DELETE"].includes(method)&&!sameOrigin(req))return send(res,403,{error:"Cross-origin requests are not allowed."});
     if(path==="/api/collab/bootstrap"&&method==="POST")return await bootstrap(res,await readJson(req));
     if(path==="/api/collab/sign-in"&&method==="POST")return await signIn(req,res,await readJson(req));
@@ -369,6 +428,36 @@ export async function handleCollaboration(req,res,url) {
     const session=await sessionFor(req);
     if(!session)return send(res,401,{error:"Sign in to access this workspace."});
     if(path==="/api/collab/session"&&method==="GET")return send(res,200,{session});
+    if(path==="/api/collab/enquiries"&&method==="GET"){
+      if(!session.platformAdmin)return send(res,403,{error:"Prospective-organisation enquiries are restricted to the ImpactBrief platform administrator."});
+      const result=await db().query(
+        "SELECT id,full_name,work_email,organization,job_title,organization_type,programme_scale,reporting_frequency,primary_need,timeline,status,internal_notes,submitted_at,updated_at "+
+        "FROM public_enquiries ORDER BY CASE status WHEN 'new' THEN 0 WHEN 'reviewing' THEN 1 WHEN 'qualified' THEN 2 WHEN 'contacted' THEN 3 ELSE 4 END,submitted_at DESC LIMIT 250"
+      );
+      return send(res,200,{enquiries:result.rows});
+    }
+    const enquiryMatch=new RegExp("^/api/collab/enquiries/([0-9a-f-]{36})$","i").exec(path);
+    if(enquiryMatch&&method==="PATCH"){
+      if(!session.platformAdmin)return send(res,403,{error:"Only the ImpactBrief platform administrator can manage prospective-organisation enquiries."});
+      const changes=validateEnquiryUpdate(await readJson(req,6000)),client=await db().connect();
+      try{
+        await client.query("BEGIN");
+        const current=await client.query("SELECT status,internal_notes FROM public_enquiries WHERE id=$1 FOR UPDATE",[enquiryMatch[1]]);
+        if(!current.rowCount){await client.query("ROLLBACK");return send(res,404,{error:"Walkthrough request not found."});}
+        const before=current.rows[0];
+        if(before.status===changes.status&&before.internal_notes===changes.internalNotes){
+          await client.query("COMMIT");
+          return send(res,200,{ok:true,unchanged:true});
+        }
+        await client.query("UPDATE public_enquiries SET status=$1,internal_notes=$2,updated_at=now(),updated_by=$3 WHERE id=$4",
+          [changes.status,changes.internalNotes,session.user.id,enquiryMatch[1]]);
+        await audit(client,session.workspace.id,session.user.id,"public_enquiry_updated","public_enquiry",enquiryMatch[1],{
+          status_from:before.status,status_to:changes.status,internal_notes_changed:before.internal_notes!==changes.internalNotes
+        });
+        await client.query("COMMIT");
+        return send(res,200,{ok:true,status:changes.status});
+      }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
+    }
     if(path==="/api/collab/workspaces"&&method==="GET"){
       const r=await db().query(
         "SELECT w.id,w.name,m.role,m.created_at joined_at FROM workspace_memberships m "+

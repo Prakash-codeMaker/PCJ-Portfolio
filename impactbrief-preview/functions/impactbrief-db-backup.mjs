@@ -52,11 +52,13 @@ async function pruneOldBackups(now){
 
 const TABLES = [
   { name:"app_users", order:"id" },
+  { name:"platform_admins", order:"user_id" },
   { name:"workspaces", order:"id" },
   { name:"workspace_memberships", order:"workspace_id,user_id" },
   { name:"workspace_state", order:"workspace_id" },
   { name:"workspace_invitations", order:"id" },
-  { name:"workspace_audit_events", order:"id" }
+  { name:"workspace_audit_events", order:"id" },
+  { name:"public_enquiries", order:"submitted_at,id" }
 ];
 
 function buildLogicalBackupQuery() {

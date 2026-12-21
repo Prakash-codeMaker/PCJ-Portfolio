@@ -112,11 +112,48 @@ test("logical database backup includes durable application tables but excludes s
   LOGICAL_BACKUP_TABLES = module.LOGICAL_BACKUP_TABLES;
   assert.deepEqual(LOGICAL_BACKUP_TABLES.map(table => table.name), [
     "app_users",
+    "platform_admins",
     "workspaces",
     "workspace_memberships",
     "workspace_state",
     "workspace_invitations",
-    "workspace_audit_events"
+    "workspace_audit_events",
+    "public_enquiries"
   ]);
   assert.equal(LOGICAL_BACKUP_TABLES.some(table => table.name === "app_sessions"), false);
+});
+
+
+let validatePublicEnquiry, validateEnquiryUpdate;
+test("load public enquiry validation helpers", async () => {
+  const module = await import("../api/collaboration.mjs");
+  validatePublicEnquiry = module.validatePublicEnquiry;
+  validateEnquiryUpdate = module.validateEnquiryUpdate;
+  assert.equal(typeof validatePublicEnquiry, "function");
+  assert.equal(typeof validateEnquiryUpdate, "function");
+});
+test("public walkthrough requests require consent and bounded organisation-level fields", () => {
+  const input = {
+    fullName: "  Ananya   Sharma ", workEmail: "ANANYA@EXAMPLE.ORG",
+    organization: "  Example Foundation ", jobTitle: "Programme Director",
+    organizationType: "foundation", programmeScale: "6-20",
+    reportingFrequency: "monthly", primaryNeed: "evidence_quality",
+    timeline: "within_3_months", consent: true
+  };
+  assert.deepEqual(validatePublicEnquiry(input), {
+    fullName: "Ananya Sharma", workEmail: "ananya@example.org",
+    organization: "Example Foundation", jobTitle: "Programme Director",
+    organizationType: "foundation", programmeScale: "6-20",
+    reportingFrequency: "monthly", primaryNeed: "evidence_quality", timeline: "within_3_months"
+  });
+  assert.throws(() => validatePublicEnquiry({...input, consent:false}), error => error.status === 400);
+  assert.throws(() => validatePublicEnquiry({...input, organizationType:"unknown"}), error => error.status === 400);
+  assert.throws(() => validatePublicEnquiry({...input, workEmail:"not-an-email"}), error => error.status === 400);
+});
+test("prospect inbox updates accept only known statuses and bounded internal notes", () => {
+  assert.deepEqual(validateEnquiryUpdate({status:"qualified",internalNotes:"Fit for pilot; arrange walkthrough."}), {
+    status:"qualified",internalNotes:"Fit for pilot; arrange walkthrough."
+  });
+  assert.throws(() => validateEnquiryUpdate({status:"approved",internalNotes:""}), error => error.status === 400);
+  assert.throws(() => validateEnquiryUpdate({status:"new",internalNotes:"x".repeat(2001)}), error => error.status === 400);
 });
