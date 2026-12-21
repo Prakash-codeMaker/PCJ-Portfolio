@@ -120,6 +120,11 @@
    </div>
   </div>
   <p class="recovery-warning">Restoring replaces the shared registers, notes, actions and review metadata. It does not change member access. A stale workspace version is rejected. Store the encrypted file somewhere separate from the laptop and keep its passphrase separately; losing either may make recovery impossible.</p>
+  <div class="recovery-explainer" style="margin-top:12px">
+   <b>Nightly database recovery copy</b>
+   <p>ImpactBrief also creates a scheduled, compressed logical backup of account records, workspace memberships, pending invitations, audit events and shared workspace data. It excludes live sessions so everyone must sign in again after recovery. The file is written to a private Neon Object Storage bucket and the schedule retains 30 days.</p>
+   <p>This storage is separate from Postgres, but is still in the same Neon project and Singapore region. It is not an independent-provider or off-region backup. The six-hour Neon point-in-time history and manual snapshot remain the database-level rollback options.</p>
+  </div>
   <div id="backupStatus" class="backup-status" role="status" aria-live="polite">Sign in as workspace owner to create or restore a backup.</div>
  </div>
  <div class="panel" style="margin-top:13px"><div class="panel-head"><div><div class="panel-title">Recent audit events</div><div class="panel-sub">Audit metadata does not contain register or participant content.</div></div></div><div id="teamAudit" class="team-list"><div class="empty">Audit history is visible to owners and administrators.</div></div></div>

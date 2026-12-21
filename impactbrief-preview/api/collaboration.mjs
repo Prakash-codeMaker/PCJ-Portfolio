@@ -116,6 +116,60 @@ async function sessionFor(req) {
   return {user:{id:r.user_id,email:r.email,displayName:r.display_name},workspace:{id:r.workspace_id,name:r.workspace_name},role:r.role,version:Number(r.version)};
 }
 
+export const LOGICAL_BACKUP_TABLES = [
+  { name: "app_users", order: "id" },
+  { name: "workspaces", order: "id" },
+  { name: "workspace_memberships", order: "workspace_id,user_id" },
+  { name: "workspace_state", order: "workspace_id" },
+  { name: "workspace_invitations", order: "id" },
+  { name: "workspace_audit_events", order: "id" }
+];
+
+async function buildLogicalDatabaseBackup() {
+  const client=await db().connect();
+  try {
+    await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+    const meta=await client.query("SELECT current_database() database_name,current_setting('server_version') postgres_version,now() captured_at");
+    const columns=await client.query(
+      "SELECT table_name,column_name,ordinal_position,data_type,udt_name,is_nullable,column_default "+
+      "FROM information_schema.columns WHERE table_schema='public' ORDER BY table_name,ordinal_position"
+    );
+    const constraints=await client.query(
+      "SELECT conrelid::regclass::text table_name,conname,contype,pg_get_constraintdef(oid) definition "+
+      "FROM pg_constraint WHERE connamespace='public'::regnamespace ORDER BY 1,2"
+    );
+    const indexes=await client.query(
+      "SELECT tablename,indexname,indexdef FROM pg_indexes WHERE schemaname='public' ORDER BY tablename,indexname"
+    );
+    const sequences=await client.query(
+      "SELECT schemaname,sequencename,data_type,start_value,min_value,max_value,increment_by,cycle,last_value "+
+      "FROM pg_sequences WHERE schemaname='public' ORDER BY sequencename"
+    );
+    const tables={},counts={};
+    for(const table of LOGICAL_BACKUP_TABLES){
+      const result=await client.query("SELECT * FROM public."+table.name+" ORDER BY "+table.order);
+      tables[table.name]=result.rows;counts[table.name]=result.rowCount;
+    }
+    await client.query("COMMIT");
+    return {
+      format:"impactbrief-postgres-logical-backup",schemaVersion:1,capturedAt:meta.rows[0].captured_at,
+      database:{name:meta.rows[0].database_name,postgresVersion:meta.rows[0].postgres_version},
+      source:{service:"ImpactBrief",kind:"Neon Postgres",region:"aws-ap-southeast-1"},
+      tables,counts,
+      schema:{columns:columns.rows,constraints:constraints.rows,indexes:indexes.rows,sequences:sequences.rows},
+      excluded:{app_sessions:"Intentionally omitted. All users must sign in again after a database restore; live session tokens are never resurrected."},
+      notes:[
+        "This is a consistent logical data backup, not a PostgreSQL physical/base backup.",
+        "Restore schema from a matching Neon snapshot/migration set, then import the listed table rows in foreign-key order.",
+        "Password hashes and invitation token hashes are included; plaintext passwords and invitation secrets are not stored in the database."
+      ]
+    };
+  } catch(error) {
+    try { await client.query("ROLLBACK"); } catch {}
+    throw error;
+  } finally { client.release(); }
+}
+
 export function validateWorkspaceBackupPayload(input, expectedWorkspaceId) {
   const invalid = message => { throw Object.assign(new Error(message), { status: 400 }); };
   if (!input || typeof input !== "object" || Array.isArray(input)) invalid("Backup payload must be a JSON object.");
@@ -291,6 +345,14 @@ async function createInvite(session,input) {
 export async function handleCollaboration(req,res,url) {
   const path=url.pathname.replace(/\/+$/,""),method=req.method||"GET";
   try{
+    if(path==="/api/collab/internal-backup"&&method==="POST"){
+      const expected=String(process.env.IMPACTBRIEF_INTERNAL_BACKUP_TOKEN||"");
+      const authorization=String(req.headers.authorization||"");
+      const supplied=authorization.startsWith("Bearer ")?authorization.slice(7):"";
+      if(!expected||!equal(supplied,expected)||req.headers.origin)return send(res,401,{error:"Not authorized."});
+      const backup=await buildLogicalDatabaseBackup();
+      return send(res,200,backup,{"content-disposition":'attachment; filename="impactbrief-logical-backup.json"',"cache-control":"no-store"});
+    }
     if(path==="/api/collab/status"&&method==="GET"){
       const r=await db().query("SELECT EXISTS(SELECT 1 FROM app_users) has_users");
       return send(res,200,{setupRequired:!r.rows[0].has_users,invitationOnly:true});
