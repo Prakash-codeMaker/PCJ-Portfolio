@@ -53,7 +53,7 @@ All names and figures in the walkthrough are fictional. The two December registe
 - All workspace members can read all centre registers, field notes, follow-up actions and reviewer/date self-attestation metadata. Editors can change these records; viewers are read-only; owners and administrators can invite teammates and inspect audit history. There are no per-centre or per-record visibility controls.
 - Original CSV/Excel files are parsed in the browser and are not uploaded. Only the parsed rows a user confirms importing are saved to the shared database. Browser JSON backups are manual downloads, not automatic cloud backups. The browser cache is cleared on sign-out.
 - A live AI review is a separate, explicit action. It sends only the selected reporting period's register rows and field notes to the ImpactBrief server and Groq. The AI response currently remains in that browser session and is not saved to the shared database for other members.
-- A first-owner setup always starts from the app's fictional seed workspace; it does not silently import stale browser-local data from an earlier account. Each signed-in session opens one default workspace; a multi-workspace switcher is not yet available.
+- A first-owner setup always starts from the app's fictional seed workspace; it does not silently import stale browser-local data from an earlier account. Each session is bound to exactly one workspace. Users who belong to multiple workspaces can switch in Team & Access; server-side queries and authorization are scoped to the selected membership.
 - This initial collaboration release is suitable for controlled testing with fictional or de-identified data, not sensitive participant records.
 
 ## Period trends and 2027-ready reporting
@@ -103,8 +103,8 @@ All names and figures in the walkthrough are fictional. The two December registe
 - The per-instance request limit is best-effort and is not a distributed abuse-control system.
 - Shared workspace records are stored in the dedicated ImpactBrief PostgreSQL database; a browser-local copy is retained for continuity and JSON backup export. The server validates all state writes and uses version checks to reject stale updates.
 - Authentication is invitation-only. Passwords are scrypt-hashed; session and invitation tokens are stored as HMAC hashes using a server-side secret; browser session cookies are Secure, HttpOnly and SameSite=Lax.
-- Workspace roles (owner, admin, editor and viewer) are enforced by the API. Owners and administrators can view metadata-only audit history; editors can update workspace content; viewers are read-only.
-- This is still a controlled-testing release. Email delivery, account recovery, MFA, removal/role-change controls, finer-grained permissions, formal retention/deletion workflows, distributed rate limiting, app-level backup drills, monitoring and incident response are not yet implemented.
+- Workspace roles (owner, admin, editor and viewer) are enforced by the API. Owners and administrators can view metadata-only audit history; only the owner can change a member's role or remove a member. Member removal revokes that member's sessions for the workspace and invalidates pending invitations to the same address. Editors can update workspace content; viewers are read-only.
+- This is still a controlled-testing release. Email delivery, account recovery, MFA, ownership transfer, finer-grained centre/record permissions, formal retention/deletion workflows, distributed rate limiting, app-level backup drills, monitoring and incident response are not yet implemented.
 - Keep all records fictional or appropriately de-identified until security/privacy review and field testing are complete.
 
 ## AI limitations and human review

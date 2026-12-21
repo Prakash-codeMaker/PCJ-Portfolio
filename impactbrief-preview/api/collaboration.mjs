@@ -91,9 +91,9 @@ function validateState(input) {
   if(!checked.ok) throw Object.assign(new Error(checked.errors.slice(0,3).join(" ")),{status:422});
   return checked.workspace;
 }
-async function createSession(client,userId,res) {
+async function createSession(client,userId,workspaceId,res) {
   const token=randomBytes(32).toString("base64url"), expires=new Date(Date.now()+TTL);
-  await client.query("INSERT INTO app_sessions(token_hash,user_id,expires_at) VALUES($1,$2,$3)",[hash(token),userId,expires]);
+  await client.query("INSERT INTO app_sessions(token_hash,user_id,workspace_id,expires_at) VALUES($1,$2,$3,$4)",[hash(token),userId,workspaceId,expires]);
   res.setHeader("set-cookie",cookie(token));
 }
 function sessionRequest(req,res) {
@@ -106,15 +106,23 @@ async function sessionFor(req) {
   const result=await db().query(
     "SELECT u.id user_id,u.email,u.display_name,w.id workspace_id,w.name workspace_name,m.role,ws.version "+
     "FROM app_sessions s JOIN app_users u ON u.id=s.user_id AND u.disabled_at IS NULL "+
-    "JOIN workspace_memberships m ON m.user_id=u.id JOIN workspaces w ON w.id=m.workspace_id "+
-    "JOIN workspace_state ws ON ws.workspace_id=w.id "+
-    "WHERE s.token_hash=$1 AND s.expires_at>now() "+
-    "ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 WHEN 'editor' THEN 2 ELSE 3 END,w.created_at LIMIT 1",
+    "JOIN workspace_memberships m ON m.workspace_id=s.workspace_id AND m.user_id=u.id "+
+    "JOIN workspaces w ON w.id=m.workspace_id JOIN workspace_state ws ON ws.workspace_id=w.id "+
+    "WHERE s.token_hash=$1 AND s.expires_at>now() LIMIT 1",
     [hash(token)]
   );
   if(!result.rowCount)return null;
   const r=result.rows[0];
   return {user:{id:r.user_id,email:r.email,displayName:r.display_name},workspace:{id:r.workspace_id,name:r.workspace_name},role:r.role,version:Number(r.version)};
+}
+
+export function membershipManagementDecision({ actorRole, actorId, targetId, targetRole, action, requestedRole }) {
+  if (actorRole !== "owner") return { ok: false, code: "owner_required" };
+  if (String(actorId) === String(targetId)) return { ok: false, code: "cannot_manage_self" };
+  if (targetRole === "owner") return { ok: false, code: "owner_is_protected" };
+  if (!["role", "remove"].includes(action)) return { ok: false, code: "invalid_action" };
+  if (action === "role" && !["admin", "editor", "viewer"].includes(requestedRole)) return { ok: false, code: "invalid_role" };
+  return { ok: true };
 }
 
 export function summarizeWorkspaceChanges(previous, next) {
@@ -194,7 +202,7 @@ async function bootstrap(res,input) {
     await client.query("INSERT INTO workspace_memberships(workspace_id,user_id,role) VALUES($1,$2,'owner')",[workspace.id,user.id]);
     await client.query("INSERT INTO workspace_state(workspace_id,version,state,updated_by) VALUES($1,1,$2::jsonb,$3)",[workspace.id,JSON.stringify(state),user.id]);
     await audit(client,workspace.id,user.id,"workspace_created","workspace",workspace.id,{records:state.records.length,notes:state.notes.length,actions:state.tasks.length});
-    await createSession(client,user.id,res);
+    await createSession(client,user.id,workspace.id,res);
     await client.query("COMMIT");
   }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
   return send(res,201,{ok:true,session:{user:{id:user.id,email:user.email,displayName:user.display_name},workspace:{id:workspace.id,name:workspace.name},role:"owner",version:1}});
@@ -203,11 +211,16 @@ async function signIn(req,res,input) {
   if(!checkLoginRate(req))return send(res,429,{error:"Too many sign-in attempts. Try again in 15 minutes."});
   const email=emailOf(input.email);
   if(!validEmail(email)||typeof input.password!=="string")return send(res,400,{error:"Enter a valid email and password."});
-  const found=await db().query("SELECT id,email,display_name,password_hash FROM app_users WHERE email=$1 AND disabled_at IS NULL",[email]);
+  const found=await db().query(
+    "SELECT u.id,u.email,u.display_name,u.password_hash,m.workspace_id "+
+    "FROM app_users u JOIN workspace_memberships m ON m.user_id=u.id "+
+    "WHERE u.email=$1 AND u.disabled_at IS NULL "+
+    "ORDER BY m.created_at,m.workspace_id LIMIT 1",[email]
+  );
   const user=found.rows[0],ok=user?await verifyPassword(input.password,user.password_hash):false;
   if(!ok)return send(res,401,{error:"Email or password is incorrect."});
   const client=await db().connect();
-  try{await client.query("BEGIN");await client.query("DELETE FROM app_sessions WHERE user_id=$1 AND expires_at<now()",[user.id]);await createSession(client,user.id,res);await client.query("COMMIT");}
+  try{await client.query("BEGIN");await client.query("DELETE FROM app_sessions WHERE user_id=$1 AND expires_at<now()",[user.id]);await createSession(client,user.id,user.workspace_id,res);await client.query("COMMIT");}
   catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
   return send(res,200,{ok:true,session:await sessionFor(sessionRequest(req,res))});
 }
@@ -222,7 +235,7 @@ async function acceptInvite(req,res,input) {
     if(!invite||invite.accepted_at||new Date(invite.expires_at).getTime()<=Date.now()){await client.query("ROLLBACK");return send(res,410,{error:"This invitation is expired or has already been used."});}
     const active=readCookie(req);
     if(active){
-      const existing=await client.query("SELECT id,email,display_name FROM app_users WHERE id=(SELECT user_id FROM app_sessions WHERE token_hash=$1 AND expires_at>now()) FOR UPDATE",[hash(active)]);
+      const existing=await client.query("SELECT id,email,display_name FROM app_users WHERE id=(SELECT user_id FROM app_sessions WHERE token_hash=$1 AND expires_at>now()) AND disabled_at IS NULL FOR UPDATE",[hash(active)]);
       if(existing.rowCount&&existing.rows[0].email!==invite.email){await client.query("ROLLBACK");return send(res,403,{error:"Sign in with the email address this invitation was sent to."});}
       user=existing.rows[0]||null;
     }
@@ -238,7 +251,8 @@ async function acceptInvite(req,res,input) {
     await client.query("INSERT INTO workspace_memberships(workspace_id,user_id,role) VALUES($1,$2,$3) ON CONFLICT(workspace_id,user_id) DO NOTHING",[invite.workspace_id,user.id,invite.role]);
     await client.query("UPDATE workspace_invitations SET accepted_at=now() WHERE id=$1",[invite.id]);
     await audit(client,invite.workspace_id,user.id,"invitation_accepted","membership",user.id,{role:invite.role});
-    if(!active)await createSession(client,user.id,res);
+    if(active) await client.query("DELETE FROM app_sessions WHERE token_hash=$1",[hash(active)]);
+    await createSession(client,user.id,invite.workspace_id,res);
     await client.query("COMMIT");
   }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
   return send(res,200,{ok:true,session:await sessionFor(sessionRequest(req,res))});
@@ -279,6 +293,31 @@ export async function handleCollaboration(req,res,url) {
     const session=await sessionFor(req);
     if(!session)return send(res,401,{error:"Sign in to access this workspace."});
     if(path==="/api/collab/session"&&method==="GET")return send(res,200,{session});
+    if(path==="/api/collab/workspaces"&&method==="GET"){
+      const r=await db().query(
+        "SELECT w.id,w.name,m.role,m.created_at joined_at FROM workspace_memberships m "+
+        "JOIN workspaces w ON w.id=m.workspace_id WHERE m.user_id=$1 ORDER BY m.created_at,w.name",
+        [session.user.id]
+      );
+      return send(res,200,{workspaces:r.rows.map(row=>({id:row.id,name:row.name,role:row.role,joinedAt:row.joined_at}))});
+    }
+    if(path==="/api/collab/workspace/switch"&&method==="POST"){
+      const input=await readJson(req),workspaceId=String(input.workspaceId||"");
+      if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(workspaceId))
+        return send(res,400,{error:"Choose a valid workspace."});
+      if(workspaceId===session.workspace.id)return send(res,200,{ok:true,session});
+      const client=await db().connect();
+      try{
+        await client.query("BEGIN");
+        const membership=await client.query("SELECT role FROM workspace_memberships WHERE workspace_id=$1 AND user_id=$2 FOR UPDATE",[workspaceId,session.user.id]);
+        if(!membership.rowCount){await client.query("ROLLBACK");return send(res,403,{error:"You are not a member of that workspace."});}
+        const token=readCookie(req);
+        if(token)await client.query("DELETE FROM app_sessions WHERE token_hash=$1",[hash(token)]);
+        await createSession(client,session.user.id,workspaceId,res);
+        await client.query("COMMIT");
+      }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
+      return send(res,200,{ok:true,session:await sessionFor(sessionRequest(req,res))});
+    }
     if(path==="/api/collab/state"&&method==="GET"){
       const r=await db().query("SELECT version,state,updated_at FROM workspace_state WHERE workspace_id=$1",[session.workspace.id]);
       if(!r.rowCount)return send(res,404,{error:"Workspace state not found."});
@@ -320,6 +359,59 @@ export async function handleCollaboration(req,res,url) {
         });
         await client.query("COMMIT");
         return send(res,200,{ok:true,version:Number(updated.rows[0].version),updatedAt:updated.rows[0].updated_at,changes:changes.total});
+      }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
+    }
+    const managedMemberMatch=path.match(/^\/api\/collab\/members\/([0-9a-f-]{36})$/i);
+    if(managedMemberMatch&&["PATCH","DELETE"].includes(method)){
+      const targetId=managedMemberMatch[1];
+      const input=method==="PATCH"?await readJson(req):{};
+      const requestedRole=method==="PATCH"?String(input.role||""):"";
+      const client=await db().connect();
+      try{
+        await client.query("BEGIN");
+        await client.query("SELECT id FROM workspaces WHERE id=$1 FOR UPDATE",[session.workspace.id]);
+        const actor=await client.query("SELECT role FROM workspace_memberships WHERE workspace_id=$1 AND user_id=$2 FOR UPDATE",[session.workspace.id,session.user.id]);
+        if(!actor.rowCount||actor.rows[0].role!=="owner"){
+          await client.query("ROLLBACK");
+          return send(res,403,{error:"Only the workspace owner can change member roles or remove members."});
+        }
+        const target=await client.query(
+          "SELECT m.role,u.email FROM workspace_memberships m JOIN app_users u ON u.id=m.user_id "+
+          "WHERE m.workspace_id=$1 AND m.user_id=$2 FOR UPDATE OF m",
+          [session.workspace.id,targetId]
+        );
+        if(!target.rowCount){await client.query("ROLLBACK");return send(res,404,{error:"Workspace member not found."});}
+        const decision=membershipManagementDecision({
+          actorRole:actor.rows[0].role,actorId:session.user.id,targetId,targetRole:target.rows[0].role,
+          action:method==="PATCH"?"role":"remove",requestedRole
+        });
+        if(!decision.ok){
+          await client.query("ROLLBACK");
+          const status=decision.code==="owner_required"?403:decision.code==="invalid_role"?400:409;
+          const messages={
+            owner_required:"Only the workspace owner can manage membership.",
+            cannot_manage_self:"You cannot change or remove your own membership.",
+            owner_is_protected:"The workspace owner cannot be changed or removed in this release.",
+            invalid_role:"Choose administrator, editor or viewer."
+          };
+          return send(res,status,{error:messages[decision.code]||"That membership change is not allowed."});
+        }
+        if(method==="PATCH"){
+          if(target.rows[0].role===requestedRole){
+            await client.query("COMMIT");
+            return send(res,200,{ok:true,unchanged:true,role:requestedRole});
+          }
+          await client.query("UPDATE workspace_memberships SET role=$1 WHERE workspace_id=$2 AND user_id=$3",[requestedRole,session.workspace.id,targetId]);
+          await audit(client,session.workspace.id,session.user.id,"membership_role_changed","membership",targetId,{from:target.rows[0].role,to:requestedRole});
+          await client.query("COMMIT");
+          return send(res,200,{ok:true,role:requestedRole});
+        }
+        const revoked=await client.query("DELETE FROM app_sessions WHERE user_id=$1 AND workspace_id=$2",[targetId,session.workspace.id]);
+        await client.query("DELETE FROM workspace_invitations WHERE workspace_id=$1 AND email=$2 AND accepted_at IS NULL",[session.workspace.id,target.rows[0].email]);
+        await client.query("DELETE FROM workspace_memberships WHERE workspace_id=$1 AND user_id=$2",[session.workspace.id,targetId]);
+        await audit(client,session.workspace.id,session.user.id,"membership_removed","membership",targetId,{role:target.rows[0].role,sessions_revoked:revoked.rowCount});
+        await client.query("COMMIT");
+        return send(res,200,{ok:true,removed:true,sessionsRevoked:revoked.rowCount});
       }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
     }
     if(path==="/api/collab/members"&&method==="GET"){

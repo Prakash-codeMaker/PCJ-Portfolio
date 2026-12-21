@@ -77,6 +77,11 @@
   </div>
   <div class="share-scope-note"><b>Minimum data to collect:</b> register = centre, period, source ID and verified counts; field note = centre, date, category and a de-identified observation; follow-up = action, accountable owner, due date and source reference. Use aggregate programme evidence, not personal participant records. Every workspace member can read all four shared categories above; editors can change them, viewers cannot.</div>
  </div>
+ <div class="panel workspace-switch-panel">
+  <div class="panel-head"><div><div class="panel-title">Your workspaces</div><div class="panel-sub">A session opens one workspace at a time. Switch only to a workspace where your account is a member.</div></div></div>
+  <div class="actions"><select class="form" id="workspaceSwitch" aria-label="Choose workspace" style="max-width:360px"></select><button class="btn" id="switchWorkspaceButton" type="button" onclick="switchWorkspace()">Open workspace</button></div>
+  <div class="footnote" id="workspaceSwitchHint">Sign in to see your workspaces.</div>
+ </div>
  <div class="grid2">
   <div class="panel"><div class="panel-head"><div><div class="panel-title">Invite a teammate</div><div class="panel-sub">The link is shown once. Share it privately with the invited email address.</div></div></div>
    <div class="field"><label for="inviteEmail">Email address</label><input class="form" id="inviteEmail" type="email" autocomplete="email" placeholder="colleague@example.org"></div>
@@ -84,13 +89,14 @@
    <button class="btn primary" id="inviteButton" onclick="createWorkspaceInvite()">Create invitation link</button><div id="inviteResult" class="invite-result" aria-live="polite"></div>
   </div>
   <div class="panel"><div class="panel-head"><div><div class="panel-title">Access roles</div><div class="panel-sub">Every action is checked on the server.</div></div></div>
-   <div class="role-line"><b>Owner</b><span>Full workspace control and invitations.</span></div>
-   <div class="role-line"><b>Administrator</b><span>Manage invitations and view audit history.</span></div>
+   <div class="role-line"><b>Owner</b><span>Full control, invitations, role changes and member removal.</span></div>
+   <div class="role-line"><b>Administrator</b><span>Manage invitations and view audit history; cannot change member access.</span></div>
    <div class="role-line"><b>Editor</b><span>Update registers, notes, actions and reports.</span></div>
    <div class="role-line"><b>Viewer</b><span>Read-only workspace access.</span></div>
+   <div class="footnote">Only the owner can change roles or remove members. The owner cannot remove or change their own account; ownership transfer is not yet available.</div>
   </div>
  </div>
- <div class="panel"><div class="panel-head"><div><div class="panel-title">Workspace members</div><div class="panel-sub">Current membership for this workspace.</div></div><button class="linkbtn" onclick="loadTeam()">Refresh ↻</button></div><div id="teamMembers" class="team-list"><div class="empty">Sign in to load workspace members.</div></div></div>
+ <div class="panel"><div class="panel-head"><div><div class="panel-title">Workspace members</div><div class="panel-sub">The owner can adjust administrator, editor and viewer access or remove a member.</div></div><button class="linkbtn" onclick="loadTeam()">Refresh ↻</button></div><div id="teamMembers" class="team-list"><div class="empty">Sign in to load workspace members.</div></div></div>
  <div class="panel" style="margin-top:13px"><div class="panel-head"><div><div class="panel-title">Recent audit events</div><div class="panel-sub">Audit metadata does not contain register or participant content.</div></div></div><div id="teamAudit" class="team-list"><div class="empty">Audit history is visible to owners and administrators.</div></div></div>
 </section>
 </div></main></div>

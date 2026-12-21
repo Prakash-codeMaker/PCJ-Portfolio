@@ -63,7 +63,7 @@ function applyCollaborationSession(session){
 function applyRoleRestrictions(){
   if(collaboration.role==="viewer"){
     document.querySelectorAll(".content button,.content input,.content textarea,.content select").forEach(el=>{
-      if(!["period","recordSearch","taskFilter"].includes(el.id))el.disabled=true;
+      if(!["period","recordSearch","taskFilter","workspaceSwitch","switchWorkspaceButton"].includes(el.id))el.disabled=true;
     });
   }
 }
@@ -140,19 +140,78 @@ async function reloadSharedWorkspace(){
 async function loadTeam(){
   if(!collaboration.enabled)return;
   try{
-    const members=await collabRequest("/api/collab/members",{method:"GET",headers:{}});let audit={events:[]};
+    const [members,workspaces]=await Promise.all([
+      collabRequest("/api/collab/members",{method:"GET",headers:{}}),
+      collabRequest("/api/collab/workspaces",{method:"GET",headers:{}})
+    ]);
+    const selector=$("workspaceSwitch");
+    selector.innerHTML=workspaces.workspaces.map(workspace=>'<option value="'+esc(workspace.id)+'">'+esc(workspace.name)+' · '+esc(workspace.role.toUpperCase())+'</option>').join("");
+    selector.value=collaboration.session?.workspace?.id||"";
+    $("switchWorkspaceButton").disabled=workspaces.workspaces.length<2;
+    $("workspaceSwitchHint").textContent=workspaces.workspaces.length<2
+      ?"Your account currently belongs to one workspace."
+      :"Switching changes which workspace this browser session opens; it does not copy or merge records.";
+    const isOwner=collaboration.role==="owner";
+    $("teamMembers").innerHTML=members.members.map(member=>{
+      const isSelf=member.id===collaboration.session?.user?.id;
+      const canManage=isOwner&&!isSelf&&member.role!=="owner";
+      const controls=canManage
+        ?'<div class="member-controls"><select class="form" data-member-role="'+esc(member.id)+'" aria-label="Role for '+esc(member.displayName)+'">'+
+          ["admin","editor","viewer"].map(role=>'<option value="'+role+'"'+(member.role===role?" selected":"")+'>'+role.toUpperCase()+'</option>').join("")+
+          '</select><button class="btn" type="button" onclick="updateMemberRole(\''+esc(member.id)+'\')">Save</button><button class="linkbtn danger-link" type="button" onclick="removeWorkspaceMember(\''+esc(member.id)+'\')">Remove</button></div>'
+        :'<span class="status">'+esc(member.role.toUpperCase()+(isSelf?" · YOU":""))+'</span>';
+      return '<div class="team-member"><div class="team-member-main"><b>'+esc(member.displayName)+'</b><small>'+esc(member.email)+'</small></div>'+controls+'</div>';
+    }).join("")||'<div class="empty">No members yet.</div>';
+    let audit={events:[]};
     if(["owner","admin"].includes(collaboration.role))audit=await collabRequest("/api/collab/audit",{method:"GET",headers:{}});
-    $("teamMembers").innerHTML=members.members.map(member=>'<div class="team-member"><div><b>'+esc(member.displayName)+'</b><small>'+esc(member.email)+'</small></div><span class="status">'+esc(member.role.toUpperCase())+'</span></div>').join("")||'<div class="empty">No members yet.</div>';
     $("teamAudit").innerHTML=audit.events.map(event=>{
       const details=(event.metadata.changes||[]).map(change=>{
         const collection={records:"Register",notes:"Field note",tasks:"Follow-up",review:"Review"}[change.collection]||change.collection;
         return '<small class="audit-change">'+esc(collection)+' '+esc(change.id)+' · '+esc(change.action)+' · fields: '+esc((change.fields||[]).join(", ")||"metadata")+'</small>';
       }).join("");
       const counts=event.metadata.counts?Object.entries(event.metadata.counts).filter(([,count])=>count>0).map(([key,count])=>key+": "+count).join(" · "):"";
-      return '<div class="team-member"><div><b>'+esc(event.type.replace(/_/g," "))+'</b><small>'+esc(event.actor)+' · '+esc(new Date(event.createdAt).toLocaleString())+'</small>'+ (counts?'<small>'+esc(counts)+'</small>':"")+details+'</div><span class="audit-meta">'+esc(event.metadata.version?"v"+event.metadata.version:"")+'</span></div>';
+      const membership=event.type==="membership_role_changed"
+        ?'<small class="audit-change">Role changed: '+esc(event.metadata.from)+' → '+esc(event.metadata.to)+'</small>'
+        :event.type==="membership_removed"
+          ?'<small class="audit-change">Removed role: '+esc(event.metadata.role)+' · sessions revoked: '+esc(event.metadata.sessions_revoked)+'</small>'
+          :"";
+      return '<div class="team-member"><div><b>'+esc(event.type.replace(/_/g," "))+'</b><small>'+esc(event.actor)+' · '+esc(new Date(event.createdAt).toLocaleString())+'</small>'+ (counts?'<small>'+esc(counts)+'</small>':"")+details+membership+'</div><span class="audit-meta">'+esc(event.metadata.version?"v"+event.metadata.version:"")+'</span></div>';
     }).join("")||'<div class="empty">Audit history is visible to owners and administrators.</div>';
-    $("inviteButton").disabled=!["owner","admin"].includes(collaboration.role);$("inviteEmail").disabled=$("inviteButton").disabled;$("inviteRole").disabled=$("inviteButton").disabled;
+    $("inviteButton").disabled=!["owner","admin"].includes(collaboration.role);
+    $("inviteEmail").disabled=$("inviteButton").disabled;
+    $("inviteRole").disabled=$("inviteButton").disabled;
+    const adminOption=$("inviteRole").querySelector('option[value="admin"]');
+    if(adminOption)adminOption.disabled=collaboration.role!=="owner";
   }catch(error){$("teamMembers").textContent=error.message;}
+}
+async function switchWorkspace(){
+  const workspaceId=$("workspaceSwitch").value;
+  if(!workspaceId||workspaceId===collaboration.session?.workspace?.id)return;
+  try{
+    await collabRequest("/api/collab/workspace/switch",{method:"POST",body:JSON.stringify({workspaceId})});
+    window.location.reload();
+  }catch(error){toast(error.message);}
+}
+async function updateMemberRole(memberId){
+  const control=document.querySelector('[data-member-role="'+memberId+'"]');
+  if(!control)return;
+  try{
+    const result=await collabRequest("/api/collab/members/"+encodeURIComponent(memberId),{
+      method:"PATCH",body:JSON.stringify({role:control.value})
+    });
+    toast(result.unchanged?"Role is already set.":"Member role updated.");
+    await loadTeam();
+  }catch(error){toast(error.message);}
+}
+async function removeWorkspaceMember(memberId){
+  const row=document.querySelector('[data-member-role="'+memberId+'"]')?.closest(".team-member");
+  const name=row?.querySelector(".team-member-main b")?.textContent||"this member";
+  if(!window.confirm("Remove "+name+" from this workspace? Their active sessions for this workspace will be revoked."))return;
+  try{
+    await collabRequest("/api/collab/members/"+encodeURIComponent(memberId),{method:"DELETE"});
+    toast("Member removed from this workspace.");
+    await loadTeam();
+  }catch(error){toast(error.message);}
 }
 async function createWorkspaceInvite(){
   $("inviteResult").textContent="";
