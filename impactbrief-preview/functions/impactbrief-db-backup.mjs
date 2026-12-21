@@ -49,15 +49,78 @@ async function pruneOldBackups(now){
   }
   return {listed:keys.length,deleted,keepDays};
 }
-async function runBackup(sourceToken){
-  const sourceBase=process.env.IMPACTBRIEF_BACKUP_SOURCE_URL;
-  if(!sourceBase||!sourceToken)throw new Error("Backup source configuration is incomplete.");
-  const sourceUrl=new URL("/api/collab/internal-backup",sourceBase);
-  const response=await fetch(sourceUrl,{method:"POST",headers:{"authorization":"Bearer "+sourceToken,"content-type":"application/json","accept":"application/json"},body:JSON.stringify({source:"scheduled-neon-function"})});
-  if(!response.ok)throw new Error("ImpactBrief logical export failed with HTTP "+response.status+".");
-  const backup=await response.json();
+
+const TABLES = [
+  { name:"app_users", order:"id" },
+  { name:"workspaces", order:"id" },
+  { name:"workspace_memberships", order:"workspace_id,user_id" },
+  { name:"workspace_state", order:"workspace_id" },
+  { name:"workspace_invitations", order:"id" },
+  { name:"workspace_audit_events", order:"id" }
+];
+
+function buildLogicalBackupQuery() {
+  const tableData=TABLES.map(table =>
+    "'" + table.name + "', COALESCE((SELECT json_agg(to_jsonb(t) ORDER BY " +
+    table.order.split(",").map(col=>"t."+col).join(",") +
+    ") FROM public."+table.name+" t), '[]'::json)"
+  ).join(",\n");
+  const counts=TABLES.map(table =>
+    "'" + table.name + "', (SELECT count(*) FROM public."+table.name+")"
+  ).join(",\n");
+  return [
+    "SELECT json_build_object(",
+    "  'format','impactbrief-postgres-logical-backup',",
+    "  'schemaVersion',1,",
+    "  'capturedAt',now(),",
+    "  'database',json_build_object('name',current_database(),'postgresVersion',current_setting('server_version')),",
+    "  'source',json_build_object('service','ImpactBrief','kind','Neon Postgres','region','aws-ap-southeast-1'),",
+    "  'tables',json_build_object(" + tableData + "),",
+    "  'counts',json_build_object(" + counts + "),",
+    "  'schema',json_build_object(",
+    "    'columns',COALESCE((SELECT json_agg(to_jsonb(c) ORDER BY c.table_name,c.ordinal_position) FROM information_schema.columns c WHERE c.table_schema='public'),'[]'::json),",
+    "    'constraints',COALESCE((SELECT json_agg(json_build_object('table_name',conrelid::regclass::text,'name',conname,'type',contype,'definition',pg_get_constraintdef(oid)) ORDER BY conrelid::regclass::text,conname) FROM pg_constraint WHERE connamespace='public'::regnamespace),'[]'::json),",
+    "    'indexes',COALESCE((SELECT json_agg(json_build_object('table_name',tablename,'name',indexname,'definition',indexdef) ORDER BY tablename,indexname) FROM pg_indexes WHERE schemaname='public'),'[]'::json),",
+    "    'sequences',COALESCE((SELECT json_agg(to_jsonb(s) ORDER BY s.sequencename) FROM pg_sequences s WHERE s.schemaname='public'),'[]'::json)",
+    "  ),",
+    "  'excluded',json_build_object('app_sessions','Intentionally omitted. All users must sign in again after a database restore; live session tokens are never resurrected.'),",
+    "  'notes',json_build_array('This is a consistent logical data backup, not a PostgreSQL physical/base backup.','Restore schema from a matching Neon snapshot/migration set, then import the listed table rows in foreign-key order.','Password hashes and invitation token hashes are included; plaintext passwords and invitation secrets are not stored in the database.')",
+    ")::text AS backup;"
+  ].join("\n");
+}
+
+async function readLogicalDatabaseBackup() {
+  const connectionString=process.env.DATABASE_URL;
+  if(!connectionString)throw new Error("Neon did not inject DATABASE_URL into this function deployment.");
+  const dbUrl=new URL(connectionString);
+  const apiHost=dbUrl.hostname.replace(/^[^.]+\./,"api.");
+  const endpoint="https://"+apiHost+"/sql";
+  const response=await fetch(endpoint,{
+    method:"POST",
+    headers:{
+      "content-type":"application/json",
+      "Neon-Connection-String":connectionString,
+      "Neon-Raw-Text-Output":"true",
+      "Neon-Array-Mode":"true",
+      "Neon-Batch-Isolation-Level":"RepeatableRead",
+      "Neon-Batch-Read-Only":"true"
+    },
+    body:JSON.stringify({queries:[{query:buildLogicalBackupQuery(),params:[]}]})
+  });
+  const raw=await response.text();
+  if(!response.ok)throw new Error("Neon SQL export failed with HTTP "+response.status+": "+raw.slice(0,500));
+  let result;
+  try{result=JSON.parse(raw);}catch{throw new Error("Neon SQL export returned invalid JSON.");}
+  const backupText=result?.results?.[0]?.rows?.[0]?.[0];
+  if(typeof backupText!=="string")throw new Error("Neon SQL export did not return a backup document.");
+  const backup=JSON.parse(backupText);
   if(backup?.format!=="impactbrief-postgres-logical-backup"||backup?.schemaVersion!==1||!backup?.tables||!backup?.schema||!backup?.counts)
-    throw new Error("ImpactBrief returned an unsupported or incomplete logical backup.");
+    throw new Error("Neon returned an unsupported or incomplete logical backup.");
+  return backup;
+}
+
+async function runBackup() {
+  const backup=await readLogicalDatabaseBackup();
   const json=Buffer.from(JSON.stringify(backup)),compressed=gzipSync(json,{level:9}),checksum=sha256(compressed),now=new Date();
   const day=now.toISOString().slice(0,10),stamp=now.toISOString().replace(/[:-]|\.\d{3}/g,"");
   const key="daily/"+day+"/impactbrief-"+stamp+".json.gz";
@@ -65,13 +128,24 @@ async function runBackup(sourceToken){
   const retention=await pruneOldBackups(now);
   return {ok:true,objectKey:key,sha256:checksum,compressedBytes:compressed.length,uncompressedBytes:json.length,tableCounts:backup.counts,retention};
 }
+
 const handler={async fetch(request){
   const url=new URL(request.url);
-  if(url.pathname==="/health")return Response.json({service:"impactbrief-db-backup",status:"ready"});
+  if(url.pathname==="/health")return Response.json({
+    service:"impactbrief-db-backup",status:"ready",
+    databaseConfigured:Boolean(process.env.DATABASE_URL),
+    storageConfigured:Boolean(process.env.AWS_ACCESS_KEY_ID&&process.env.AWS_SECRET_ACCESS_KEY&&process.env.AWS_ENDPOINT_URL_S3)
+  });
   const match=url.pathname.match(/^\/run\/([A-Za-z0-9_-]{48,128})$/);
   if(!match)return Response.json({error:"Not found."},{status:404});
   if(!["GET","POST"].includes(request.method))return Response.json({error:"Method not allowed."},{status:405});
-  try{const result=await runBackup(match[1]);console.log("ImpactBrief backup completed",JSON.stringify(result));return Response.json(result);}
-  catch(error){console.error("ImpactBrief backup failed",String(error?.message||error).slice(0,500));return Response.json({ok:false,error:"Scheduled database backup failed. Check Neon Function logs."},{status:500});}
+  try{
+    const result=await runBackup();
+    console.log("ImpactBrief backup completed",JSON.stringify(result));
+    return Response.json(result);
+  }catch(error){
+    console.error("ImpactBrief backup failed",String(error?.message||error).slice(0,500));
+    return Response.json({ok:false,error:"Scheduled database backup failed. Check Neon Function logs."},{status:500});
+  }
 }};
 export default handler;
