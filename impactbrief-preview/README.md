@@ -41,6 +41,17 @@ All names and figures in the walkthrough are fictional. The two December registe
 6. **Communicate:** prepare a report with definitions, original source IDs, unmatched notes and optional AI scrutiny clearly labelled as a draft.
 7. **Follow through:** create owned actions that keep a source note or register ID.
 
+## Shared workspaces, authentication and access
+
+- The collaboration service uses a separate ImpactBrief PostgreSQL database. Existing projects and databases are not reused.
+- First-owner setup is restricted by a short-lived one-time setup token. Subsequent accounts are created only through invitations.
+- Passwords are stored as scrypt hashes. Session identifiers and invitation tokens are stored as keyed hashes using a server-side session secret; browser sessions use Secure, HttpOnly and SameSite cookies.
+- Workspace roles are enforced by API routes: owner, admin, editor and viewer. The editor interface is not the security boundary; the server checks every protected request.
+- Shared state is versioned with optimistic concurrency. When two people edit the same version, the later write is rejected and the user is prompted to reload rather than silently overwriting another person's work.
+- Audit entries record workspace creation, invitations, membership acceptance and versioned save metadata. They deliberately do not include register contents or participant-level stories.
+- Invitation delivery is manual: an owner creates a single-use link and shares it privately. Email delivery, account recovery, multi-factor authentication, fine-grained per-record permissions and formal data-retention workflows are not yet implemented.
+- This initial collaboration release is suitable for controlled testing with fictional or de-identified data, not sensitive participant records.
+
 ## Period trends and 2027-ready reporting
 
 - Reporting-period choices are derived from records in the workspace rather than being hard-coded to the sample months.

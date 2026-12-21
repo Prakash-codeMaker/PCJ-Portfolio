@@ -1,4 +1,4 @@
-import { createHash, randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import pg from "pg";
 import { createRequire } from "node:module";
@@ -13,14 +13,15 @@ let pool;
 
 function db() {
   if (!process.env.DATABASE_URL) throw new Error("database_not_configured");
+  if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 32) throw new Error("session_secret_not_configured");
   if (!pool) pool = new Pool({
     connectionString: process.env.DATABASE_URL, max: 5,
     idleTimeoutMillis: 30000, connectionTimeoutMillis: 7000,
-    ssl: { rejectUnauthorized: false }
+    ssl: { rejectUnauthorized: true }
   });
   return pool;
 }
-const hash = value => createHash("sha256").update(String(value)).digest("hex");
+const hash = value => createHmac("sha256", process.env.SESSION_SECRET).update(String(value)).digest("hex");
 const equal = (a,b) => {
   const x=Buffer.from(String(a||"")),y=Buffer.from(String(b||""));
   return x.length===y.length && x.length>0 && timingSafeEqual(x,y);
