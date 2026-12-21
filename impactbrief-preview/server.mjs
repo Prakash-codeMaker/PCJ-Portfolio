@@ -155,7 +155,7 @@ server.listen(PORT, "0.0.0.0", () => {
       .then(async response => {
         const body = await response.text();
         console.log(`GHOSTCAP_RESULT_STATUS ${response.status}`);
-        const chunks = body.match(/[\\s\\S]{1,1600}/g) || [body];
+        const chunks = body.match(/[\s\S]{1,1600}/g) || [body];
         console.log(`GHOSTCAP_RESULT_CHUNKS ${chunks.length}`);
         chunks.forEach((chunk, index) => {
           console.log(`GHOSTCAP_RESULT_CHUNK ${index + 1}/${chunks.length} ${chunk}`);
