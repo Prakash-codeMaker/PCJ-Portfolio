@@ -97,8 +97,11 @@ All names and figures in the walkthrough are fictional. The two December registe
 - The server checks for common email, Indian mobile and 12-digit identity-like number patterns. Pattern matching is not a complete privacy filter and can miss personal data or produce false positives.
 - The no-prompt-training routing request is not equivalent to guaranteed zero data retention. Review the current gateway/provider terms and organisational policy before real-world use.
 - The per-instance request limit is best-effort and is not a distributed abuse-control system.
-- AI reviews are not persisted to a database. The current workspace uses browser-local storage; the generated AI review can be exported locally as JSON. There is no multi-user sync, authentication/role-based access, encryption, server-side audit log or production backup system.
-- Production use requires privacy/security review, real authentication and access control, durable audit history, retention/deletion controls, stronger distributed rate limiting, monitoring, secure backups and user testing with programme staff.
+- Shared workspace records are stored in the dedicated ImpactBrief PostgreSQL database; a browser-local copy is retained for continuity and JSON backup export. The server validates all state writes and uses version checks to reject stale updates.
+- Authentication is invitation-only. Passwords are scrypt-hashed; session and invitation tokens are stored as HMAC hashes using a server-side secret; browser session cookies are Secure, HttpOnly and SameSite=Lax.
+- Workspace roles (owner, admin, editor and viewer) are enforced by the API. Owners and administrators can view metadata-only audit history; editors can update workspace content; viewers are read-only.
+- This is still a controlled-testing release. Email delivery, account recovery, MFA, removal/role-change controls, finer-grained permissions, formal retention/deletion workflows, distributed rate limiting, app-level backup drills, monitoring and incident response are not yet implemented.
+- Keep all records fictional or appropriately de-identified until security/privacy review and field testing are complete.
 
 ## AI limitations and human review
 
@@ -106,4 +109,4 @@ The model can miss a contradiction, misread an observation, overstate a source, 
 
 ## Prototype status
 
-This is a functional, fictional-data demonstration with a live, user-triggered AI evidence-review endpoint. It is not a production NGO MIS, independent verification service, impact evaluation or replacement for programme-manager judgement.
+This is a functional, invitation-only multi-user prototype with shared PostgreSQL workspaces, server-enforced roles, versioned synchronisation and audit metadata, alongside the live user-triggered AI evidence-review endpoint. It remains a controlled-testing release, not a production NGO MIS, independent verification service, impact evaluation or replacement for programme-manager judgement.

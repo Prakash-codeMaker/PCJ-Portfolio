@@ -48,6 +48,12 @@ async function collabRequest(path,options={}){
 function applyCollaborationSession(session){
   collaboration.enabled=true;collaboration.session=session;collaboration.role=session.role;collaboration.version=session.version;
   $("authGate").hidden=true;$("accountPill").hidden=false;$("accountLabel").textContent=session.user.displayName+" · "+session.workspace.name+" · "+session.role;$("teamRoleBadge").textContent=session.role.toUpperCase();
+  const workspaceName=$("workspace").querySelector("b");if(workspaceName)workspaceName.textContent=session.workspace.name;
+  const workspaceMeta=$("workspace").querySelector("small");if(workspaceMeta)workspaceMeta.textContent="Shared team workspace";
+  const workspaceMark=$("workspace").querySelector(".workspace-mark");if(workspaceMark)workspaceMark.textContent=session.workspace.name.split(/\s+/).slice(0,2).map(word=>word[0]||"").join("").toUpperCase();
+  $("workspacePrivacyTitle").textContent="●  SHARED WORKSPACE";
+  $("workspacePrivacyText").textContent="Changes sync to the team workspace. Access is controlled by your assigned role.";
+  const topBadge=document.querySelectorAll(".top-right .demo")[0];if(topBadge)topBadge.textContent="● SHARED WORKSPACE";
   if(session.role==="viewer")document.querySelectorAll(".content button,.content input,.content textarea,.content select").forEach(el=>{if(!["period","recordSearch","taskFilter"].includes(el.id))el.disabled=true;});
 }
 async function hydrateSharedWorkspace(){
@@ -794,7 +800,7 @@ function signOff(){
   report(); toast("Local review recorded in this browser.");
 }
 function openCmd(){$("commandBack").classList.add("open");$("commandInput").value="";cmdRender();$("commandInput").focus()}function closeCmd(){$("commandBack").classList.remove("open")}
-const pages=[["Overview","overview"],["Trends","trends"],["Review points","signals"],["Centre records","data"],["Field notes","journal"],["Reports","reports"],["Actions","actions"],["How it works","workflow"],["Trust & methodology","method"]];
+const pages=[["Overview","overview"],["Trends","trends"],["Review points","signals"],["Centre records","data"],["Field notes","journal"],["Reports","reports"],["Actions","actions"],["Team & access","team"],["How it works","workflow"],["Trust & methodology","method"]];
 function cmdRender(){let q=$("commandInput").value.toLowerCase();$("commandList").innerHTML=pages.filter(x=>x[0].toLowerCase().includes(q)).map(x=>'<button onclick="go(&#39;'+x[1]+'&#39;);closeCmd()">↗ &nbsp; '+x[0]+'</button>').join("")||'<p style="font-size:10px;color:#888;padding:8px">No matching page.</p>'}
 $("searchOpen").onclick=openCmd;$("commandInput").oninput=cmdRender;$("commandBack").onclick=e=>{if(e.target===$("commandBack"))closeCmd()};document.addEventListener("keydown",e=>{if(e.key==="/"&&!["INPUT","TEXTAREA"].includes(document.activeElement.tagName)){e.preventDefault();openCmd()}if(e.key==="Escape"){closeCmd();closeModal()}});
 $("period").onchange=e=>{period=e.target.value==="All periods"?"All periods":e.target.value;aiReviewState=null;aiReviewStatusText="Reporting period changed. Run the live review again for this selection.";overview();renderTrends();renderSignals();report()};
