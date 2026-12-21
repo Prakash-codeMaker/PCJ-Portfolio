@@ -171,7 +171,7 @@ async function loadTeam(){
       }).join("");
       const counts=event.metadata.counts?Object.entries(event.metadata.counts).filter(([,count])=>count>0).map(([key,count])=>key+": "+count).join(" · "):"";
       const membership=event.type==="membership_role_changed"
-        ?'<small class="audit-change">Role changed: '+esc(event.metadata.from)+' → '+esc(event.metadata.to)+'</small>'
+        ?'<small class="audit-change">Role changed: '+esc(event.metadata.from)+' → '+esc(event.metadata.to)+' · sessions revoked: '+esc(event.metadata.sessions_revoked??0)+'</small>'
         :event.type==="membership_removed"
           ?'<small class="audit-change">Removed role: '+esc(event.metadata.role)+' · sessions revoked: '+esc(event.metadata.sessions_revoked)+'</small>'
           :"";
@@ -199,7 +199,7 @@ async function updateMemberRole(memberId){
     const result=await collabRequest("/api/collab/members/"+encodeURIComponent(memberId),{
       method:"PATCH",body:JSON.stringify({role:control.value})
     });
-    toast(result.unchanged?"Role is already set.":"Member role updated.");
+    toast(result.unchanged?"Role is already set.":"Member role updated; their workspace sessions were signed out.");
     await loadTeam();
   }catch(error){toast(error.message);}
 }

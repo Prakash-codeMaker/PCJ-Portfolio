@@ -402,9 +402,12 @@ export async function handleCollaboration(req,res,url) {
             return send(res,200,{ok:true,unchanged:true,role:requestedRole});
           }
           await client.query("UPDATE workspace_memberships SET role=$1 WHERE workspace_id=$2 AND user_id=$3",[requestedRole,session.workspace.id,targetId]);
-          await audit(client,session.workspace.id,session.user.id,"membership_role_changed","membership",targetId,{from:target.rows[0].role,to:requestedRole});
+          const revoked=await client.query("DELETE FROM app_sessions WHERE user_id=$1 AND workspace_id=$2",[targetId,session.workspace.id]);
+          await audit(client,session.workspace.id,session.user.id,"membership_role_changed","membership",targetId,{
+            from:target.rows[0].role,to:requestedRole,sessions_revoked:revoked.rowCount
+          });
           await client.query("COMMIT");
-          return send(res,200,{ok:true,role:requestedRole});
+          return send(res,200,{ok:true,role:requestedRole,sessionsRevoked:revoked.rowCount});
         }
         const revoked=await client.query("DELETE FROM app_sessions WHERE user_id=$1 AND workspace_id=$2",[targetId,session.workspace.id]);
         await client.query("DELETE FROM workspace_invitations WHERE workspace_id=$1 AND email=$2 AND accepted_at IS NULL",[session.workspace.id,target.rows[0].email]);
