@@ -47,18 +47,34 @@ async function collabRequest(path,options={}){
 }
 function applyCollaborationSession(session){
   collaboration.enabled=true;collaboration.session=session;collaboration.role=session.role;collaboration.version=session.version;
-  $("authGate").hidden=true;$("accountPill").hidden=false;$("accountLabel").textContent=session.user.displayName+" · "+session.workspace.name+" · "+session.role;$("teamRoleBadge").textContent=session.role.toUpperCase();
+  $("authGate").hidden=false;
+  $("loginForm").hidden=true;$("setupForm").hidden=true;$("acceptForm").hidden=true;
+  $("authTitle").textContent="Opening your workspace";
+  $("authDescription").textContent="Loading the latest shared records and checking your access…";
+  authError("");
+  $("accountPill").hidden=true;$("accountLabel").textContent=session.user.displayName+" · "+session.workspace.name+" · "+session.role;$("teamRoleBadge").textContent=session.role.toUpperCase();
   const workspaceName=$("workspace").querySelector("b");if(workspaceName)workspaceName.textContent=session.workspace.name;
   const workspaceMeta=$("workspace").querySelector("small");if(workspaceMeta)workspaceMeta.textContent="Shared team workspace";
   const workspaceMark=$("workspace").querySelector(".workspace-mark");if(workspaceMark)workspaceMark.textContent=session.workspace.name.split(/\s+/).slice(0,2).map(word=>word[0]||"").join("").toUpperCase();
   $("workspacePrivacyTitle").textContent="●  SHARED WORKSPACE";
   $("workspacePrivacyText").textContent="Changes sync to the team workspace. Access is controlled by your assigned role.";
   const topBadge=document.querySelectorAll(".top-right .demo")[0];if(topBadge)topBadge.textContent="● SHARED WORKSPACE";
-  if(session.role==="viewer")document.querySelectorAll(".content button,.content input,.content textarea,.content select").forEach(el=>{if(!["period","recordSearch","taskFilter"].includes(el.id))el.disabled=true;});
+}
+function applyRoleRestrictions(){
+  if(collaboration.role==="viewer"){
+    document.querySelectorAll(".content button,.content input,.content textarea,.content select").forEach(el=>{
+      if(!["period","recordSearch","taskFilter"].includes(el.id))el.disabled=true;
+    });
+  }
 }
 async function hydrateSharedWorkspace(){
-  const result=await collabRequest("/api/collab/state",{method:"GET",headers:{}});collaboration.hydrating=true;state=result.state;collaboration.version=result.version;reviewed=Boolean(state.review);
-  try{localStorage.setItem("impactbrief_v5",JSON.stringify(state));}catch{}all();collaboration.hydrating=false;collabMessage("Shared workspace connected · version "+result.version+". Changes are saved for your team.");
+  const result=await collabRequest("/api/collab/state",{method:"GET",headers:{}});
+  collaboration.hydrating=true;state=result.state;collaboration.version=result.version;reviewed=Boolean(state.review);
+  try{localStorage.setItem("impactbrief_v5",JSON.stringify(state));}catch{}
+  all();applyRoleRestrictions();collaboration.hydrating=false;
+  const app=document.querySelector(".app");if(app)app.removeAttribute("inert");
+  $("accountPill").hidden=false;$("authGate").hidden=true;
+  collabMessage("Shared workspace connected · version "+result.version+". Changes are saved for your team.");
 }
 async function bootCollaboration(){
   if(typeof fetch!=="function")return;
@@ -93,7 +109,15 @@ async function submitInvitation(event){
     collaboration.invitationToken="";applyCollaborationSession(result.session);await hydrateSharedWorkspace();history.replaceState(null,"",window.location.pathname);
   }catch(error){authError(error.message);}
 }
-async function signOutWorkspace(){try{await collabRequest("/api/collab/sign-out",{method:"POST",body:"{}"});}catch{}collaboration.enabled=false;collaboration.session=null;collaboration.version=null;$("accountPill").hidden=true;authMode("login","Sign in to access the shared workspace.");}
+async function signOutWorkspace(){
+  if(collaboration.timer)clearTimeout(collaboration.timer);
+  try{await collabRequest("/api/collab/sign-out",{method:"POST",body:"{}"});}catch{}
+  collaboration.enabled=false;collaboration.session=null;collaboration.version=null;collaboration.role=null;collaboration.paused=false;
+  const app=document.querySelector(".app");if(app)app.setAttribute("inert","");
+  try{localStorage.removeItem("impactbrief_v5");localStorage.removeItem("impactbrief_v4");}catch{}
+  state=Object.assign(copy(seed),{version:5,review:null});reviewed=false;aiReviewState=null;all();
+  $("accountPill").hidden=true;authMode("login","You have signed out. The local workspace cache has been cleared.");
+}
 function queueRemoteSave(){
   if(!collaboration.enabled||collaboration.hydrating||collaboration.paused||collaboration.role==="viewer")return;if(collaboration.timer)clearTimeout(collaboration.timer);
   collaboration.timer=setTimeout(()=>{collaboration.timer=null;const snapshot=JSON.stringify(state);
@@ -119,7 +143,14 @@ async function loadTeam(){
     const members=await collabRequest("/api/collab/members",{method:"GET",headers:{}});let audit={events:[]};
     if(["owner","admin"].includes(collaboration.role))audit=await collabRequest("/api/collab/audit",{method:"GET",headers:{}});
     $("teamMembers").innerHTML=members.members.map(member=>'<div class="team-member"><div><b>'+esc(member.displayName)+'</b><small>'+esc(member.email)+'</small></div><span class="status">'+esc(member.role.toUpperCase())+'</span></div>').join("")||'<div class="empty">No members yet.</div>';
-    $("teamAudit").innerHTML=audit.events.map(event=>'<div class="team-member"><div><b>'+esc(event.type.replace(/_/g," "))+'</b><small>'+esc(event.actor)+' · '+esc(new Date(event.createdAt).toLocaleString())+'</small></div><span class="audit-meta">'+esc(event.metadata.version?"v"+event.metadata.version:"")+'</span></div>').join("")||'<div class="empty">Audit history is visible to owners and administrators.</div>';
+    $("teamAudit").innerHTML=audit.events.map(event=>{
+      const details=(event.metadata.changes||[]).map(change=>{
+        const collection={records:"Register",notes:"Field note",tasks:"Follow-up",review:"Review"}[change.collection]||change.collection;
+        return '<small class="audit-change">'+esc(collection)+' '+esc(change.id)+' · '+esc(change.action)+' · fields: '+esc((change.fields||[]).join(", ")||"metadata")+'</small>';
+      }).join("");
+      const counts=event.metadata.counts?Object.entries(event.metadata.counts).filter(([,count])=>count>0).map(([key,count])=>key+": "+count).join(" · "):"";
+      return '<div class="team-member"><div><b>'+esc(event.type.replace(/_/g," "))+'</b><small>'+esc(event.actor)+' · '+esc(new Date(event.createdAt).toLocaleString())+'</small>'+ (counts?'<small>'+esc(counts)+'</small>':"")+details+'</div><span class="audit-meta">'+esc(event.metadata.version?"v"+event.metadata.version:"")+'</span></div>';
+    }).join("")||'<div class="empty">Audit history is visible to owners and administrators.</div>';
     $("inviteButton").disabled=!["owner","admin"].includes(collaboration.role);$("inviteEmail").disabled=$("inviteButton").disabled;$("inviteRole").disabled=$("inviteButton").disabled;
   }catch(error){$("teamMembers").textContent=error.message;}
 }
@@ -815,7 +846,7 @@ function invalidate(){
   $("reviewMsg").textContent = "Workspace changed. Review the refreshed brief again.";
   save();
 }
-function all(){refreshPeriodOptions();overview();renderTrends();renderSignals();renderData();renderJournal();report();renderActions()}
+function all(){refreshPeriodOptions();overview();renderTrends();renderSignals();renderData();renderJournal();report();renderActions();applyRoleRestrictions()}
 
 function restoreBackup(file){
   const MAX_BACKUP_BYTES = 5 * 1024 * 1024;

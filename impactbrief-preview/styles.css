@@ -650,3 +650,17 @@ input,select,textarea{max-width:100%}
 .invite-result{margin-top:12px;color:#4f6a55;font-size:10px;overflow-wrap:anywhere}
 .invite-url{margin:8px 0;padding:10px;border:1px solid #e2eae2;border-radius:8px;background:#f8faf8;color:#54705b;font-size:9px;overflow-wrap:anywhere}
 @media(max-width:560px){.auth-card{padding:24px}.auth-footer{flex-direction:column}.account-pill{right:9px;bottom:9px;max-width:calc(100% - 18px)}}
+
+
+/* Precise workspace-sharing boundaries and field-level audit summaries */
+.share-scope-panel{margin-bottom:13px}
+.share-scope-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.share-scope-card{padding:14px;border:1px solid #e5ebe5;border-radius:11px;background:#fbfcfb}
+.share-scope-card b{display:block;margin-bottom:7px;color:#365341;font-size:10px}
+.share-scope-card ul{margin:0;padding-left:16px;color:#718076;font-size:9px;line-height:1.75}
+.share-scope-card li+li{margin-top:3px}
+.share-scope-card code{padding:1px 4px;border-radius:4px;background:#eef3ee;color:#476450;font-size:9px}
+.share-scope-note{margin-top:12px;padding:12px 14px;border:1px solid #dce8dc;border-radius:10px;background:#f3f8f2;color:#5d7161;font-size:10px;line-height:1.7}
+.share-scope-note b{color:#38543e}
+.audit-change{display:block;margin-top:4px;color:#718379;font-size:9px;line-height:1.5}
+@media(max-width:760px){.share-scope-grid{grid-template-columns:1fr}}

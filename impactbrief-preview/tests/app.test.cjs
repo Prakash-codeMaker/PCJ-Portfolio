@@ -124,6 +124,9 @@ test("HTML loads the local app after the pinned SheetJS browser parser", () => {
   assert.match(html, /id="loginForm"/);
   assert.match(html, /id="page-team"/);
   assert.match(html, /id="teamMembers"/);
+  assert.match(html, /class="app" inert/);
+  assert.match(html, /id="teamSharingBoundaries"/);
+  assert.match(html, /AI review result is displayed in that browser session/);
   assert.match(html, /id="workspacePrivacyTitle"/);
   assert.match(html, /Team & access/);
   assert.match(html, /GROQ API/);

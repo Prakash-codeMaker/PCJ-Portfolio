@@ -31,4 +31,4 @@ jobs:
       - name: Run core unit tests
         run: node --test impactbrief-preview/tests/*.test.cjs
       - name: Verify browser scripts compile
-        run: node --check impactbrief-preview/core.js && node --check impactbrief-preview/app.js && node --check impactbrief-preview/evidence-utils.mjs && node --check impactbrief-preview/api/ai-review.mjs && node --check impactbrief-preview/api/collaboration.mjs && node --check impactbrief-preview/server.mjs
+        run: node --check impactbrief-preview/core.js && node --check impactbrief-preview/app.js && node --check impactbrief-preview/evidence-utils.mjs && node --check impactbrief-preview/api/ai-review.mjs && node --check impactbrief-preview/api/collaboration.mjs && node --check impactbrief-preview/tests/collaboration-audit.test.cjs && node --check impactbrief-preview/server.mjs

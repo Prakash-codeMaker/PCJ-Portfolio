@@ -116,6 +116,58 @@ async function sessionFor(req) {
   const r=result.rows[0];
   return {user:{id:r.user_id,email:r.email,displayName:r.display_name},workspace:{id:r.workspace_id,name:r.workspace_name},role:r.role,version:Number(r.version)};
 }
+
+export function summarizeWorkspaceChanges(previous, next) {
+  const definitions = [
+    { collection: "records", fields: ["centre", "period", "source", "planned", "held", "reach", "attendance"] },
+    { collection: "notes", fields: ["centre", "category", "date", "text"] },
+    { collection: "tasks", fields: ["title", "owner", "due", "source", "done"] }
+  ];
+  const changes = [];
+  const counts = { records: 0, notes: 0, tasks: 0, review: 0 };
+
+  for (const definition of definitions) {
+    const before = new Map((Array.isArray(previous?.[definition.collection]) ? previous[definition.collection] : []).map(item => [String(item.id), item]));
+    const after = new Map((Array.isArray(next?.[definition.collection]) ? next[definition.collection] : []).map(item => [String(item.id), item]));
+    const ids = new Set([...before.keys(), ...after.keys()]);
+    for (const id of ids) {
+      const oldItem = before.get(id);
+      const newItem = after.get(id);
+      let action = "";
+      let fields = [];
+      if (!oldItem && newItem) {
+        action = "created";
+        fields = definition.fields.filter(field => Object.hasOwn(newItem, field));
+      } else if (oldItem && !newItem) {
+        action = "deleted";
+        fields = definition.fields.filter(field => Object.hasOwn(oldItem, field));
+      } else if (oldItem && newItem) {
+        fields = definition.fields.filter(field => JSON.stringify(oldItem[field]) !== JSON.stringify(newItem[field]));
+        if (fields.length) action = "updated";
+      }
+      if (action) {
+        counts[definition.collection] += 1;
+        changes.push({ collection: definition.collection, id, action, fields });
+      }
+    }
+  }
+
+  const oldReview = previous?.review ?? null;
+  const newReview = next?.review ?? null;
+  if (JSON.stringify(oldReview) !== JSON.stringify(newReview)) {
+    const fields = ["reviewer", "date"].filter(field => JSON.stringify(oldReview?.[field]) !== JSON.stringify(newReview?.[field]));
+    counts.review = 1;
+    changes.push({ collection: "review", id: "review", action: !oldReview ? "created" : !newReview ? "cleared" : "updated", fields });
+  }
+
+  return {
+    total: changes.length,
+    counts,
+    items: changes.slice(0, 60),
+    truncated: Math.max(0, changes.length - 60)
+  };
+}
+
 async function audit(client,workspaceId,actorId,type,objectType,objectId,metadata={}) {
   await client.query(
     "INSERT INTO workspace_audit_events(workspace_id,actor_id,event_type,object_type,object_id,metadata) VALUES($1,$2,$3,$4,$5,$6::jsonb)",
@@ -239,15 +291,35 @@ export async function handleCollaboration(req,res,url) {
       const state=validateState(input.state),client=await db().connect();
       try{
         await client.query("BEGIN");
+        const current=await client.query("SELECT version,state,updated_at FROM workspace_state WHERE workspace_id=$1 FOR UPDATE",[session.workspace.id]);
+        if(!current.rowCount){
+          await client.query("ROLLBACK");
+          return send(res,404,{error:"Workspace state not found."});
+        }
+        const currentVersion=Number(current.rows[0].version);
+        if(currentVersion!==expected){
+          await client.query("ROLLBACK");
+          return send(res,409,{error:"version_conflict",expectedVersion:expected,currentVersion});
+        }
+        const changes=summarizeWorkspaceChanges(current.rows[0].state,state);
+        if(changes.total===0){
+          await client.query("COMMIT");
+          return send(res,200,{ok:true,version:currentVersion,updatedAt:current.rows[0].updated_at,unchanged:true});
+        }
         const updated=await client.query("UPDATE workspace_state SET state=$1::jsonb,version=version+1,updated_by=$2,updated_at=now() WHERE workspace_id=$3 AND version=$4 RETURNING version,updated_at",[JSON.stringify(state),session.user.id,session.workspace.id,expected]);
         if(!updated.rowCount){
           await client.query("ROLLBACK");
-          const current=await db().query("SELECT version FROM workspace_state WHERE workspace_id=$1",[session.workspace.id]);
-          return send(res,409,{error:"version_conflict",expectedVersion:expected,currentVersion:Number(current.rows[0]?.version||0)});
+          return send(res,409,{error:"version_conflict",expectedVersion:expected,currentVersion});
         }
-        await audit(client,session.workspace.id,session.user.id,"workspace_state_updated","workspace_state",session.workspace.id,{version:Number(updated.rows[0].version),records:state.records.length,notes:state.notes.length,actions:state.tasks.length});
+        await audit(client,session.workspace.id,session.user.id,"workspace_state_updated","workspace_state",session.workspace.id,{
+          version:Number(updated.rows[0].version),
+          counts:changes.counts,
+          change_count:changes.total,
+          changes:changes.items,
+          changes_truncated:changes.truncated
+        });
         await client.query("COMMIT");
-        return send(res,200,{ok:true,version:Number(updated.rows[0].version),updatedAt:updated.rows[0].updated_at});
+        return send(res,200,{ok:true,version:Number(updated.rows[0].version),updatedAt:updated.rows[0].updated_at,changes:changes.total});
       }catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
     }
     if(path==="/api/collab/members"&&method==="GET"){
