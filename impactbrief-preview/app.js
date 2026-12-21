@@ -33,7 +33,7 @@ function load(){
   } catch (error) { console.warn("Saved workspace could not be restored.", error); }
   return Object.assign(copy(seed), { version: 5, review: null });
 }
-const collaboration = { enabled:false,role:null,session:null,version:null,hydrating:false,paused:false,timer:null,queue:Promise.resolve(),bootstrapToken:"",invitationToken:"" };
+const collaboration = { enabled:false,role:null,session:null,platformAdmin:false,version:null,hydrating:false,paused:false,timer:null,queue:Promise.resolve(),bootstrapToken:"",invitationToken:"" };
 function collabMessage(message,isError=false){const bar=$("collabStatus");bar.hidden=!message;bar.textContent=message||"";bar.className="collab-status"+(isError?" error":"");}
 function authError(message){$("authError").textContent=message||"";}
 function authMode(mode,description){
@@ -46,7 +46,7 @@ async function collabRequest(path,options={}){
   let body={};try{body=await response.json();}catch{}if(!response.ok)throw new Error(body.error||"The workspace request failed.");return body;
 }
 function applyCollaborationSession(session){
-  collaboration.enabled=true;collaboration.session=session;collaboration.role=session.role;collaboration.version=session.version;
+  collaboration.enabled=true;collaboration.session=session;collaboration.role=session.role;collaboration.platformAdmin=session.platformAdmin===true;collaboration.version=session.version;
   $("authGate").hidden=false;
   $("loginForm").hidden=true;$("setupForm").hidden=true;$("acceptForm").hidden=true;
   $("authTitle").textContent="Opening your workspace";
@@ -112,7 +112,7 @@ async function submitInvitation(event){
 async function signOutWorkspace(){
   if(collaboration.timer)clearTimeout(collaboration.timer);
   try{await collabRequest("/api/collab/sign-out",{method:"POST",body:"{}"});}catch{}
-  collaboration.enabled=false;collaboration.session=null;collaboration.version=null;collaboration.role=null;collaboration.paused=false;
+  collaboration.enabled=false;collaboration.session=null;collaboration.version=null;collaboration.role=null;collaboration.platformAdmin=false;collaboration.paused=false;
   const app=document.querySelector(".app");if(app)app.setAttribute("inert","");
   try{localStorage.removeItem("impactbrief_v5");localStorage.removeItem("impactbrief_v4");}catch{}
   state=Object.assign(copy(seed),{version:5,review:null});reviewed=false;aiReviewState=null;all();
@@ -137,6 +137,56 @@ async function reloadSharedWorkspace(){
   try{const result=await collabRequest("/api/collab/state",{method:"GET",headers:{}});collaboration.hydrating=true;collaboration.paused=false;state=result.state;collaboration.version=result.version;localStorage.setItem("impactbrief_v5",JSON.stringify(state));all();collaboration.hydrating=false;collabMessage("Loaded the latest shared version "+result.version+".");}
   catch(error){collabMessage(error.message,true);}
 }
+async function submitProspectEnquiry(event){
+ event.preventDefault();const status=$("prospectFormStatus"),button=$("prospectSubmit");
+ status.textContent="Sending your walkthrough request…";status.className="site-lead-status";button.disabled=true;
+ const payload={fullName:$("prospectName").value,workEmail:$("prospectEmail").value,organization:$("prospectOrganization").value,
+  jobTitle:$("prospectRole").value,organizationType:$("prospectOrgType").value,programmeScale:$("prospectScale").value,
+  reportingFrequency:$("prospectCadence").value,primaryNeed:$("prospectNeed").value,timeline:$("prospectTimeline").value,
+  consent:$("prospectConsent").checked,website:$("prospectWebsite").value};
+ try{
+  const response=await fetch("/api/collab/public-enquiries",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify(payload)});
+  let result={};try{result=await response.json();}catch{}
+  if(!response.ok)throw new Error(result.error||"Your request could not be submitted. Check the fields and try again.");
+  $("prospectForm").reset();status.textContent="Thank you. Your walkthrough request has been received. The ImpactBrief team can now review your organisation's needs.";status.className="site-lead-status success";
+ }catch(error){status.textContent=error.message||"Something went wrong. Please try again.";status.className="site-lead-status error";}
+ finally{button.disabled=false;}
+}
+let enquiryCache=[];
+function enquiryStatusLabel(value){return ({new:"New",reviewing:"Reviewing",qualified:"Qualified",contacted:"Contacted",not_fit:"Not a fit",closed:"Closed"})[value]||value;}
+function enquiryDate(value){const date=new Date(value);return Number.isNaN(date.getTime())?"Date unavailable":date.toLocaleString("en-IN",{dateStyle:"medium",timeStyle:"short"});}
+function renderEnquiryList(){
+ const query=String($("enquirySearch")?.value||"").trim().toLowerCase(),filter=$("enquiryFilter")?.value||"all";
+ const list=enquiryCache.filter(item=>(filter==="all"||item.status===filter)&&[item.full_name,item.work_email,item.organization,item.job_title].some(value=>String(value||"").toLowerCase().includes(query)));
+ $("enquiryInboxCount").textContent=enquiryCache.length+" REQUEST"+(enquiryCache.length===1?"":"S");
+ const fresh=enquiryCache.filter(item=>item.status==="new").length,badge=$("enquiryNavCount");badge.hidden=!fresh;badge.textContent=String(fresh);
+ $("enquiryInbox").innerHTML=list.map(item=>{
+  const orgType=({ngo:"NGO / nonprofit",foundation:"Foundation",csr:"CSR / corporate",government:"Government",social_enterprise:"Social enterprise",other:"Other"})[item.organization_type]||item.organization_type;
+  const need=({reporting:"Programme reporting",evidence_quality:"Evidence quality",team_coordination:"Team coordination",outcomes:"Outcomes",governance:"Governance",other:"Other"})[item.primary_need]||item.primary_need;
+  const timeline=({exploring:"Exploring",within_3_months:"Within 3 months",within_6_months:"Within 6 months",later:"Later"})[item.timeline]||item.timeline;
+  return '<article class="enquiry-card"><div class="enquiry-card-top"><div><span class="enquiry-kicker">'+esc(enquiryDate(item.submitted_at))+'</span><h3>'+esc(item.organization)+'</h3><p>'+esc(item.full_name)+(item.job_title?" · "+esc(item.job_title):"")+'</p></div><span class="enquiry-status-chip '+esc(item.status)+'">'+esc(enquiryStatusLabel(item.status))+'</span></div><div class="enquiry-meta"><a href="mailto:'+esc(item.work_email)+'">'+esc(item.work_email)+'</a><span>'+esc(orgType)+'</span><span>'+esc(item.programme_scale)+" centres · "+esc(item.reporting_frequency)+'</span><span>'+esc(need)+'</span><span>'+esc(timeline)+'</span></div><div class="enquiry-manage"><label>Status<select class="form" data-enquiry-status="'+esc(item.id)+'">'+["new","reviewing","qualified","contacted","not_fit","closed"].map(status=>'<option value="'+status+'"'+(item.status===status?" selected":"")+'>'+enquiryStatusLabel(status)+'</option>').join("")+'</select></label><label>Private internal notes<textarea class="form" rows="2" maxlength="2000" data-enquiry-notes="'+esc(item.id)+'" placeholder="Qualification decision or next action…">'+esc(item.internal_notes||"")+'</textarea></label><button class="btn primary" type="button" onclick="saveEnquiry(\''+esc(item.id)+'\')">Save update</button></div></article>';
+ }).join("")||'<div class="empty">No walkthrough requests match this view.</div>';
+}
+async function loadEnquiries(){
+ const panel=$("prospectInboxPanel");if(!collaboration.platformAdmin){panel.hidden=true;return;}
+ panel.hidden=false;$("enquiryInboxStatus").textContent="Loading requests…";$("enquiryInboxStatus").className="enquiry-inbox-status";
+ try{
+  const result=await collabRequest("/api/collab/enquiries",{method:"GET",headers:{}});
+  enquiryCache=result.enquiries||[];
+  $("enquiryInboxStatus").textContent=enquiryCache.length?"Requests are visible only to the ImpactBrief platform administrator.":"No walkthrough requests have arrived yet.";
+  renderEnquiryList();
+ }catch(error){$("enquiryInboxStatus").textContent=error.message;$("enquiryInboxStatus").className="enquiry-inbox-status error";}
+}
+async function saveEnquiry(id){
+ const status=document.querySelector('[data-enquiry-status="'+id+'"]'),notes=document.querySelector('[data-enquiry-notes="'+id+'"]');
+ if(!status||!notes)return;
+ try{
+  await collabRequest("/api/collab/enquiries/"+encodeURIComponent(id),{method:"PATCH",body:JSON.stringify({status:status.value,internalNotes:notes.value})});
+  const item=enquiryCache.find(row=>row.id===id);if(item){item.status=status.value;item.internal_notes=notes.value;}
+  toast("Walkthrough request updated.");renderEnquiryList();
+ }catch(error){toast(error.message);}
+}
+
 async function loadTeam(){
   if(!collaboration.enabled)return;
   try{
@@ -152,6 +202,7 @@ async function loadTeam(){
       ?"Your account currently belongs to one workspace."
       :"Switching changes which workspace this browser session opens; it does not copy or merge records.";
     const isOwner=collaboration.role==="owner";
+    if(collaboration.platformAdmin)await loadEnquiries();else $("prospectInboxPanel").hidden=true;
     $("teamMembers").innerHTML=members.members.map(member=>{
       const isSelf=member.id===collaboration.session?.user?.id;
       const canManage=isOwner&&!isSelf&&member.role!=="owner";
@@ -307,6 +358,9 @@ async function createWorkspaceInvite(){
   }catch(error){$("inviteResult").textContent=error.message;}
 }
 function copyInviteLink(){if(window.currentInviteUrl&&navigator.clipboard?.writeText)navigator.clipboard.writeText(window.currentInviteUrl).then(()=>toast("Invitation link copied.")).catch(()=>toast("Copy failed; select the link above."));}
+if($("prospectForm"))$("prospectForm").addEventListener("submit",submitProspectEnquiry);
+if($("enquiryFilter"))$("enquiryFilter").addEventListener("change",renderEnquiryList);
+if($("enquirySearch"))$("enquirySearch").addEventListener("input",renderEnquiryList);
 $("loginForm").addEventListener("submit",submitLogin);$("setupForm").addEventListener("submit",submitSetup);$("acceptForm").addEventListener("submit",submitInvitation);$("signOutButton").addEventListener("click",signOutWorkspace);
 
 function save(){

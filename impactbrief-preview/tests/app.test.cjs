@@ -121,6 +121,12 @@ test("HTML loads the local app after the pinned SheetJS browser parser", () => {
   assert.match(html, /id="aiPrivacyCheck"/);
   assert.match(html, /id="aiReviewButton"/);
   assert.match(html, /id="authGate"/);
+  assert.match(html, /id="prospectForm"/);
+  assert.match(html, /id="siteRequest"/);
+  assert.match(html, /Request a walkthrough/);
+  assert.match(html, /id="prospectInboxPanel"/);
+  assert.match(html, /id="enquiryInbox"/);
+
   assert.match(html, /id="loginForm"/);
   assert.match(html, /id="page-team"/);
   assert.match(html, /id="teamMembers"/);

@@ -13,7 +13,7 @@
  <button data-page="journal"><svg viewBox="0 0 24 24"><path d="m4 20 4-1 11-11-3-3L5 16l-1 4Z"/><path d="m14 7 3 3"/></svg>Field notes</button>
  <button data-page="reports"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M14 3v5h5M8 13h8M8 17h6"/></svg>Reports</button>
  <button data-page="actions"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/><path d="M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>Actions</button>
- </nav><div class="nav-label">SUPPORT</div><nav class="nav"><button data-page="workflow"><svg viewBox="0 0 24 24"><circle cx="5" cy="6" r="2"/><circle cx="19" cy="18" r="2"/><path d="M7 6h4a3 3 0 0 1 3 3v6a3 3 0 0 0 3 3M5 8v8a2 2 0 0 0 2 2h10"/></svg>How it works</button><button data-page="method"><svg viewBox="0 0 24 24"><path d="m12 3-8 4v5c0 5 3.4 8 8 9 4.6-1 8-4 8-9V7l-8-4Z"/><path d="m9 12 2 2 4-4"/></svg>Trust & methodology</button><button data-page="team"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20v-1a6 6 0 0 1 12 0v1M16 5.5a3 3 0 0 1 0 5.8M18 15a4 4 0 0 1 3 4v1"/></svg>Team & access</button></nav>
+ </nav><div class="nav-label">SUPPORT</div><nav class="nav"><button data-page="workflow"><svg viewBox="0 0 24 24"><circle cx="5" cy="6" r="2"/><circle cx="19" cy="18" r="2"/><path d="M7 6h4a3 3 0 0 1 3 3v6a3 3 0 0 0 3 3M5 8v8a2 2 0 0 0 2 2h10"/></svg>How it works</button><button data-page="method"><svg viewBox="0 0 24 24"><path d="m12 3-8 4v5c0 5 3.4 8 8 9 4.6-1 8-4 8-9V7l-8-4Z"/><path d="m9 12 2 2 4-4"/></svg>Trust & methodology</button><button data-page="team"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20v-1a6 6 0 0 1 12 0v1M16 5.5a3 3 0 0 1 0 5.8M18 15a4 4 0 0 1 3 4v1"/></svg>Team & access <span class="count" id="enquiryNavCount" hidden>0</span></button></nav>
  <div class="side-bottom"><div class="privacy"><b id="workspacePrivacyTitle">● &nbsp;SAMPLE DATA ONLY</b><p id="workspacePrivacyText">These example figures are fictional. Changes stay in this browser. Please do not enter participant details.</p></div><div class="user"><div class="user-avatar">CT</div><div><b>Centre team</b><small>Local demo workspace</small></div></div></div>
 </aside>
 <main id="mainContent"><header class="topbar"><div class="crumb">COMMUNITY READING PROGRAMME &nbsp;/&nbsp; <b id="crumb">OVERVIEW</b></div><div class="top-right"><span class="demo">● SAMPLE DATA</span><select class="period" id="period" aria-label="Reporting period filter"><option value="Nov 2026">November 2026</option><option value="Dec 2026">December 2026</option><option value="All periods">All periods</option></select><button class="top-icon" id="searchOpen" title="Search (/)"><svg viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg></button><button class="top-icon" title="Help" onclick="go('workflow')">?</button></div></header>
@@ -90,6 +90,12 @@
 <section class="page" id="page-method"><div class="head"><div><div class="eyebrow">TRUST / 07</div><h1>Be clear about what we know—and what we don’t.</h1><p>Keep the difference between activities, reach and outcomes visible in every update.</p></div></div><div class="intro"><div><div class="eyebrow">DESIGN PRINCIPLE</div><h2>Never make a stronger claim than the evidence allows.</h2><p>ImpactBrief separates activities, reach and outcomes. Missing data is a question to investigate—not a positive result.</p></div><span class="demo">EVIDENCE FIRST</span></div><div class="method-grid"><div class="method-card"><b>01 · Activity</b><p>What the programme delivered: sessions, trainings, services and other activities.</p></div><div class="method-card"><b>02 · Reach</b><p>Who or how many were recorded as reached. Deduplicate before describing this as unique participants.</p></div><div class="method-card"><b>03 · Outcome</b><p>What changed for participants. Requires suitable measures and comparable baseline/follow-up data.</p></div></div><div class="grid2" style="margin-top:13px"><div class="panel"><div class="panel-title">Privacy and data handling</div><p style="font-size:9px;color:#748176;line-height:1.8">After you sign in, the active workspace is stored in the ImpactBrief PostgreSQL database and synchronised across its members. A browser-local copy is kept for continuity and backup export; the shared database is authoritative. Spreadsheet workbooks are parsed locally and are not uploaded. When you choose Run live evidence review, selected-period register rows and field notes are sent to the ImpactBrief server and forwarded to Groq for analysis. Use fictional or properly de-identified data only; never enter participant names, contact details, health information or identifiable case notes. The consent checkbox and pattern checks cannot guarantee de-identification. Groq's provider data-handling terms apply. This controlled-testing release is not approved for real participant data.</p></div><div class="panel"><div class="panel-title">Calculation definitions</div><div class="evidence"><span>Delivery rate</span><b>Sessions held ÷ sessions planned</b></div><div class="evidence"><span>Mean attendance</span><b>Simple average of centre percentages</b></div><div class="evidence"><span>Reach entries</span><b>Sum of centre-reported entries</b></div><div class="evidence"><span>Learning gain</span><b>Not calculated in this dataset</b></div></div></div><div class="panel" style="margin-top:13px"><div class="panel-head"><div><div class="panel-title">Workspace controls</div><div class="panel-sub">Backup, restore or reset this browser's fictional sample workspace</div></div></div><div class="actions"><button class="btn" onclick="exportWorkspace()">↓ Export JSON backup</button><button class="btn" onclick="$('restore').click()">↑ Restore backup</button><button class="btn" onclick="resetDemo()">↺ Reset fictional demo</button><input id="restore" type="file" accept=".json,application/json" hidden></div></div></section>
 <section class="page" id="page-team">
  <div class="head"><div><div class="eyebrow">WORKSPACE / TEAM</div><h1>Work together, with clear access.</h1><p>Invite colleagues, review workspace roles and inspect the audit trail. Invitation links are single-use and expire after seven days.</p></div><span class="status" id="teamRoleBadge">WORKSPACE MEMBER</span></div>
+ <div class="panel prospect-inbox-panel" id="prospectInboxPanel" hidden>
+  <div class="panel-head"><div><div class="panel-title">Prospective organisations</div><div class="panel-sub">Walkthrough requests submitted through the public website. Visible only to the ImpactBrief platform administrator.</div></div><span class="status" id="enquiryInboxCount">0 REQUESTS</span></div>
+  <div class="enquiry-toolbar"><input class="form" id="enquirySearch" type="search" placeholder="Search organisation, name or email" aria-label="Search walkthrough requests"><select class="form" id="enquiryFilter" aria-label="Filter walkthrough request status"><option value="all">All requests</option><option value="new">New</option><option value="reviewing">Reviewing</option><option value="qualified">Qualified</option><option value="contacted">Contacted</option><option value="not_fit">Not a fit</option><option value="closed">Closed</option></select><button class="btn" type="button" id="enquiryRefresh" onclick="loadEnquiries()">Refresh ↻</button></div>
+  <div id="enquiryInboxStatus" class="enquiry-inbox-status" role="status" aria-live="polite">Loading requests…</div>
+  <div id="enquiryInbox" class="enquiry-list"><div class="empty">Walkthrough requests will appear here.</div></div>
+ </div>
  <div class="panel share-scope-panel" id="teamSharingBoundaries">
   <div class="panel-head"><div><div class="panel-title">Exactly what this workspace shares</div><div class="panel-sub">This applies to every person invited into this workspace. There are no private centre-level folders or per-record permissions in this release.</div></div><span class="tag">WORKSPACE-WIDE</span></div>
   <div class="share-scope-grid">
@@ -163,7 +169,7 @@
    <nav class="site-nav" aria-label="Main navigation">
     <a href="#sitePlatform">Platform</a><a href="#siteWorkflow">How it works</a><a href="#siteTeams">Who it's for</a><a href="#siteTrust">Trust</a>
    </nav>
-   <a class="site-nav-cta" href="#authSignin">Workspace sign in <span aria-hidden="true">↗</span></a>
+   <div class="site-header-actions"><a class="site-signin-link" href="#authSignin">Sign in</a><a class="site-nav-cta" href="#siteRequest">Request a walkthrough <span aria-hidden="true">↗</span></a></div>
   </header>
 
   <main id="siteTop">
@@ -173,7 +179,7 @@
      <h1 id="siteHeroTitle">Your programme deserves more than a spreadsheet.</h1>
      <p class="site-hero-lede">Bring centre registers, field observations and follow-up actions into one clear monthly picture. See what happened, understand what needs checking and keep every claim close to its source.</p>
      <div class="site-hero-actions">
-      <a class="site-button site-button-primary" href="#authSignin">Open your workspace <span aria-hidden="true">↗</span></a>
+      <a class="site-button site-button-primary" href="#siteRequest">Request a walkthrough <span aria-hidden="true">↗</span></a>
       <a class="site-button site-button-secondary" href="#siteWorkflow">Explore the workflow <span aria-hidden="true">↓</span></a>
      </div>
      <div class="site-proof-points"><span><i></i> Source-linked evidence</span><span><i></i> Human-led review</span><span><i></i> Shared team workspace</span></div>
@@ -296,11 +302,43 @@
 
    <section class="site-final-cta">
     <div><span>READY TO BRING YOUR REPORTING TOGETHER?</span><h2>Make the evidence easier to work with.</h2><p>Open your invited workspace and bring the monthly review into one place.</p></div>
-    <a href="#authSignin">Continue to workspace <span>↗</span></a>
+    <a href="#siteRequest">Request a walkthrough <span>↗</span></a>
    </section>
   </main>
 
-  <footer class="site-footer"><a class="site-brand site-brand-footer" href="#siteTop"><span class="site-brand-mark"><svg viewBox="0 0 24 24" fill="none"><path d="M4 17.5 9.1 6l3.2 6 2.4-3.8L20 18H4Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M7 20h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span><span>impact<span>brief</span><small>PROGRAMME INTELLIGENCE</small></span></a><span>Evidence first. Human accountable.</span><a href="#authSignin">Workspace access ↗</a></footer>
+  <section class="site-request-section" id="siteRequest" aria-labelledby="siteRequestTitle">
+   <div class="site-request-copy">
+    <span class="site-section-kicker">SEE HOW IMPACTBRIEF FITS YOUR PROGRAMME</span>
+    <h2 id="siteRequestTitle">Let's make your next monthly review clearer.</h2>
+    <p>Tell us a little about your organisation and reporting workflow. Request a walkthrough to explore how ImpactBrief could fit your team's needs.</p>
+    <div class="site-request-benefits">
+     <span><i>01</i><b>See the workflow</b><small>Explore imports, review points, reports and follow-ups.</small></span>
+     <span><i>02</i><b>Discuss your context</b><small>Talk through your centre structure and reporting cadence.</small></span>
+     <span><i>03</i><b>Understand the boundaries</b><small>Review roles, data handling and what the evidence can support.</small></span>
+    </div>
+    <div class="site-request-reassurance"><span>NO PHONE NUMBER REQUIRED</span><span>NO PARTICIPANT DATA REQUESTED</span></div>
+   </div>
+   <form id="prospectForm" class="site-lead-form">
+    <div class="site-lead-form-head"><div><span>WALKTHROUGH REQUEST</span><b>Tell us about your programme</b></div><small>ABOUT 2 MINUTES</small></div>
+    <div class="site-lead-fields">
+     <label for="prospectName">Your name <em>*</em><input id="prospectName" name="fullName" type="text" autocomplete="name" maxlength="120" placeholder="e.g. Ananya Sharma" required></label>
+     <label for="prospectEmail">Work email <em>*</em><input id="prospectEmail" name="workEmail" type="email" autocomplete="email" maxlength="254" placeholder="you@organisation.org" required></label>
+     <label for="prospectOrganization">Organisation <em>*</em><input id="prospectOrganization" name="organization" type="text" maxlength="160" autocomplete="organization" placeholder="Your organisation's name" required></label>
+     <label for="prospectRole">Your role <span>OPTIONAL</span><input id="prospectRole" name="jobTitle" type="text" maxlength="100" autocomplete="organization-title" placeholder="e.g. Programme Director"></label>
+     <label for="prospectOrgType">Organisation type <em>*</em><select id="prospectOrgType" name="organizationType" required><option value="">Select one</option><option value="ngo">NGO / nonprofit</option><option value="foundation">Foundation / philanthropic organisation</option><option value="csr">CSR / corporate foundation</option><option value="government">Government / public agency</option><option value="social_enterprise">Social enterprise</option><option value="other">Other</option></select></label>
+     <label for="prospectScale">Approximate programme scale <em>*</em><select id="prospectScale" name="programmeScale" required><option value="">Select centre count</option><option value="1-5">1–5 centres</option><option value="6-20">6–20 centres</option><option value="21-50">21–50 centres</option><option value="51+">More than 50 centres</option><option value="not_sure">Not sure / varies</option></select></label>
+     <label for="prospectCadence">Reporting frequency <em>*</em><select id="prospectCadence" name="reportingFrequency" required><option value="">Select frequency</option><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option><option value="mixed">Mixed / multiple cycles</option><option value="manual">Ad hoc / manual</option><option value="other">Other</option></select></label>
+     <label for="prospectNeed">What would help most? <em>*</em><select id="prospectNeed" name="primaryNeed" required><option value="">Choose a priority</option><option value="reporting">Clearer programme reporting</option><option value="evidence_quality">Evidence quality and source checks</option><option value="team_coordination">Team coordination across centres</option><option value="outcomes">Separating activities, reach and outcomes</option><option value="governance">Review, permissions and accountability</option><option value="other">Something else</option></select></label>
+     <label for="prospectTimeline">When are you exploring this? <em>*</em><select id="prospectTimeline" name="timeline" required><option value="">Select a timeframe</option><option value="exploring">Just exploring</option><option value="within_3_months">Within 3 months</option><option value="within_6_months">Within 6 months</option><option value="later">Later / planning ahead</option></select></label>
+    </div>
+    <div class="site-honeypot" aria-hidden="true"><label for="prospectWebsite">Leave this field blank</label><input id="prospectWebsite" name="website" type="text" tabindex="-1" autocomplete="off"></div>
+    <label class="site-lead-consent" for="prospectConsent"><input id="prospectConsent" type="checkbox" required><span>I agree that ImpactBrief may use these details to respond to this walkthrough request. I have not included participant names or sensitive case information.</span></label>
+    <div id="prospectFormStatus" class="site-lead-status" role="status" aria-live="polite"></div>
+    <button id="prospectSubmit" class="site-lead-submit" type="submit">Request my walkthrough <span aria-hidden="true">↗</span></button>
+    <p class="site-lead-footnote">Please share organisation-level context only. Do not submit participant data, health information, phone numbers or identifiable case details. Submitting this form does not create a workspace or commit your organisation to a purchase.</p>
+   </form>
+  </section>
+<footer class="site-footer"><a class="site-brand site-brand-footer" href="#siteTop"><span class="site-brand-mark"><svg viewBox="0 0 24 24" fill="none"><path d="M4 17.5 9.1 6l3.2 6 2.4-3.8L20 18H4Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M7 20h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span><span>impact<span>brief</span><small>PROGRAMME INTELLIGENCE</small></span></a><span>Evidence first. Human accountable.</span><a href="#siteRequest">Request walkthrough ↗</a></footer>
 
   <section class="site-access" id="authSignin" aria-labelledby="authTitle">
    <div class="site-access-copy"><span class="site-section-kicker">WORKSPACE ACCESS</span><h2>Your programme workspace,<br><em>ready when you are.</em></h2><p>Sign in with your existing account, complete owner setup with your one-time link, or accept an invitation from your team.</p><div class="site-access-details"><span><i>✓</i> Private team workspaces</span><span><i>✓</i> Role-based permissions</span><span><i>✓</i> Version-aware shared records</span></div></div>
