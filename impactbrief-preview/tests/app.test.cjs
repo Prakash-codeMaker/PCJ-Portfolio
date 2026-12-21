@@ -50,7 +50,7 @@ class MockElement {
 }
 
 function bootApplication() {
-  const pageNames = ["overview", "signals", "data", "journal", "reports", "actions", "workflow", "method"];
+  const pageNames = ["overview", "trends", "signals", "data", "journal", "reports", "actions", "workflow", "method"];
   const elements = new Map();
   const element = id => {
     if (!elements.has(id)) elements.set(id, new MockElement(id));
@@ -155,6 +155,29 @@ test("application boots, renders the overview and opens the report page", () => 
   assert.match(element("paper").innerHTML, /Evidence register/);
 });
 
+test("period trends add new-year periods dynamically and render a CSV export", () => {
+  const { sandbox, element } = bootApplication();
+  element("mCentre").value = "Future Learning Centre";
+  element("mPeriod").value = "Jan 2027";
+  element("mSource").value = "SAMPLE-2027-01";
+  element("mPlanned").value = "10";
+  element("mHeld").value = "9";
+  element("mReach").value = "24";
+  element("mAttend").value = "85";
+  sandbox.saveRecord("");
+  sandbox.go("trends");
+  assert.match(element("trendChart").innerHTML, /January 2027/);
+  assert.match(element("trendTable").innerHTML, /January 2027/);
+  assert.match(element("period").innerHTML, /Jan 2027/);
+  assert.match(element("trendMetrics").innerHTML, /Delivery rate/);
+  let downloaded = null;
+  sandbox.download = (...args) => { downloaded = args; };
+  sandbox.exportTrendsCSV();
+  assert.equal(downloaded[0], "impactbrief-period-trends.csv");
+  assert.equal(downloaded[2], "text/csv;charset=utf-8");
+  assert.match(downloaded[1], /Jan 2027/);
+  assert.match(downloaded[1], /Sessions held/);
+});
 test("field evidence themes appear in review and report with source-linked actions", () => {
   const { sandbox, element, storage } = bootApplication();
 

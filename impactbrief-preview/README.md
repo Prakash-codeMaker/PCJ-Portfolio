@@ -41,6 +41,13 @@ All names and figures in the walkthrough are fictional. The two December registe
 6. **Communicate:** prepare a report with definitions, original source IDs, unmatched notes and optional AI scrutiny clearly labelled as a draft.
 7. **Follow through:** create owned actions that keep a source note or register ID.
 
+## Period trends and 2027-ready reporting
+
+- Reporting-period choices are derived from records in the workspace rather than being hard-coded to the sample months.
+- Recognised month labels and ISO month keys are ordered chronologically across year boundaries; custom period labels remain available after recognised calendar periods.
+- The Trends view summarises deterministic delivery rate, mean attendance, centre count and reach entries. It shows the latest 12 periods as a chart, a 24-period table, and a CSV export of the complete series.
+- Trend descriptions are limited to recorded activity and reach. They do not imply learning gains, unique participants, effectiveness or causal impact.
+
 ## Live AI architecture
 
 - **Model:** OpenAI GPT-OSS 20B served by Groq (`openai/gpt-oss-20b`).

@@ -58,6 +58,7 @@ function go(page){
     else button.removeAttribute("aria-current");
   });
   $("crumb").textContent = page.toUpperCase();
+  if (page === "trends") renderTrends();
   if (page === "signals") renderSignals();
   if (page === "data") renderData();
   if (page === "journal") renderJournal();
@@ -72,6 +73,54 @@ document.querySelectorAll(".nav button").forEach(button => {
 
 function total(){ return ImpactBriefCore.aggregateRecords(state.records, period); }
 function signals(){ return ImpactBriefCore.deriveSignals(state.records, state.notes, period); }
+function periodLabel(value) {
+  const match = /^([A-Za-z]{3})\s+(\d{4})$/.exec(String(value || "").trim());
+  if (!match) return String(value || "");
+  const monthNames = { Jan:"January", Feb:"February", Mar:"March", Apr:"April", May:"May", Jun:"June", Jul:"July", Aug:"August", Sep:"September", Oct:"October", Nov:"November", Dec:"December" };
+  return (monthNames[match[1]] || match[1]) + " " + match[2];
+}
+function refreshPeriodOptions() {
+  const select = $("period"), periods = ImpactBriefCore.listReportingPeriods(state.records);
+  if (period !== "All periods" && !periods.includes(period)) period = periods.length ? periods[periods.length - 1] : "All periods";
+  select.innerHTML = periods.map(value => '<option value="' + esc(value) + '">' + esc(periodLabel(value)) + '</option>').join("") + '<option value="All periods">All periods</option>';
+  select.value = period;
+}
+function renderTrends() {
+  const series = ImpactBriefCore.buildPeriodTrend(state.records);
+  const latest = series.length ? series[series.length - 1] : null;
+  const metrics = $("trendMetrics");
+  if (!latest) {
+    metrics.innerHTML = '<div class="metric"><div class="metric-top">Reporting periods</div><div class="metric-value">0</div><div class="metric-note">Import or add centre records to begin a trend.</div></div>';
+    $("trendChart").innerHTML = '<div class="empty">No period data is available yet.</div>';
+    $("trendTable").innerHTML = '<div class="empty">The trend table will appear when records are added.</div>';
+    $("trendWindowStatus").textContent = "NO DATA";
+    return;
+  }
+  metrics.innerHTML = [
+    ["Latest reporting period", periodLabel(latest.period), series.length + " period" + (series.length === 1 ? "" : "s") + " recorded"],
+    ["Delivery rate", latest.deliveryPercent.toFixed(1) + "%", latest.held + " sessions held / " + latest.planned + " planned"],
+    ["Mean attendance", latest.meanAttendancePercent.toFixed(1) + "%", "Simple mean of centre-level percentages"],
+    ["Reach entries", latest.reachEntries.toLocaleString("en-IN"), "Centre-reported entries; not deduplicated"]
+  ].map(item => '<div class="metric"><div class="metric-top">' + esc(item[0]) + '</div><div class="metric-value">' + esc(item[1]) + '</div><div class="metric-note">' + esc(item[2]) + '</div></div>').join("");
+  $("trendChart").innerHTML = series.slice(-12).reverse().map(item => {
+    const width = Math.max(0, Math.min(100, item.deliveryPercent));
+    return '<div class="trend-row"><div class="trend-period">' + esc(periodLabel(item.period)) + '<small>' + item.centreCount + ' centre' + (item.centreCount === 1 ? "" : "s") + '</small></div><div class="trend-track" role="img" aria-label="' + esc(item.deliveryPercent.toFixed(1) + "% delivery rate") + '"><div class="trend-fill" style="width:' + width + '%"></div></div><div class="trend-value">' + item.deliveryPercent.toFixed(1) + '%<small>' + item.held + '/' + item.planned + ' held</small></div></div>';
+  }).join("");
+  const rows = series.slice(-24).reverse();
+  $("trendTable").innerHTML = '<div class="table-wrap"><table class="trend-table"><thead><tr><th>Reporting period</th><th>Centres</th><th>Held / planned</th><th>Delivery</th><th>Mean attendance</th><th>Reach entries</th></tr></thead><tbody>' +
+    rows.map(item => '<tr><td class="primary-text">' + esc(periodLabel(item.period)) + '</td><td>' + item.centreCount + '</td><td>' + item.held + ' / ' + item.planned + '</td><td>' + item.deliveryPercent.toFixed(1) + '%</td><td>' + item.meanAttendancePercent.toFixed(1) + '%</td><td>' + item.reachEntries.toLocaleString("en-IN") + '</td></tr>').join("") +
+    '</tbody></table></div>' + (series.length > 24 ? '<div class="footnote">Showing the latest 24 periods. The CSV export contains all ' + series.length + ' periods.</div>' : '');
+  $("trendWindowStatus").textContent = "LATEST " + Math.min(series.length, 12) + " PERIODS";
+}
+function exportTrendsCSV() {
+  const rows = ImpactBriefCore.buildPeriodTrend(state.records);
+  if (!rows.length) { toast("There are no reporting periods to export yet."); return; }
+  const quote = value => '"' + String(value).replace(/"/g, '""') + '"';
+  const header = ["Reporting period", "Centre count", "Sessions held", "Sessions planned", "Delivery rate (%)", "Mean attendance (%)", "Reach entries"];
+  const lines = [header, ...rows.map(item => [item.period, item.centreCount, item.held, item.planned, item.deliveryPercent, item.meanAttendancePercent, item.reachEntries])];
+  download("impactbrief-period-trends.csv", lines.map(line => line.map(quote).join(",")).join("\r\n"), "text/csv;charset=utf-8");
+  toast("Period trends exported as CSV.");
+}
 function kpis(){let t=total();$("metrics").innerHTML=[["Reach entries",t.reach,"Centre-reported, not deduplicated","users"],["Sessions delivered",t.held+"/"+t.planned,"Completed / planned","check"],["Mean attendance",Math.round(t.avg)+"%","Simple average per centre","clock"],["Reporting centres",t.rs.length,"Records in selected period","db"]].map(x=>'<div class="metric"><div class="metric-top">'+x[0]+'<span class="metric-icon">'+ico(x[3])+'</span></div><div class="metric-value">'+x[1]+'</div><div class="metric-note">'+x[2]+'</div></div>').join("")}
 function overview(){let t=total();kpis();$("delivery").innerHTML=t.rs.map(r=>'<div class="barrow"><div class="barlabel">'+esc(r.centre.split(" ")[0])+'<small>'+esc(r.centre)+'</small></div><div class="track"><div class="fill" style="width:'+(r.planned?100*r.held/r.planned:0)+'%"></div></div><div class="barvalue"><b>'+r.held+'</b> / '+r.planned+'</div></div>').join("")||'<div class="empty">No records in this period.</div>';
 let ss=signals();$("signalCount").textContent=ss.filter(s=>s.level!=="clear").length;$("signalPreview").innerHTML=ss.slice(0,2).map(s=>'<div class="signal"><div class="signal-icon '+(s.level==="attention"?"red":s.level==="clear"?"green":"")+'">'+ico(s.level==="attention"?"warn":s.level==="clear"?"check":"clock")+'</div><div class="signal-copy"><b>'+esc(s.title)+'</b><p>'+esc(s.text)+'</p><div class="signal-meta">'+esc(s.type)+' · '+esc(s.source)+'</div></div></div>').join("");
@@ -648,10 +697,10 @@ function signOff(){
   report(); toast("Local review recorded in this browser.");
 }
 function openCmd(){$("commandBack").classList.add("open");$("commandInput").value="";cmdRender();$("commandInput").focus()}function closeCmd(){$("commandBack").classList.remove("open")}
-const pages=[["Overview","overview"],["Review points","signals"],["Centre records","data"],["Field notes","journal"],["Reports","reports"],["Actions","actions"],["How it works","workflow"],["Trust & methodology","method"]];
+const pages=[["Overview","overview"],["Trends","trends"],["Review points","signals"],["Centre records","data"],["Field notes","journal"],["Reports","reports"],["Actions","actions"],["How it works","workflow"],["Trust & methodology","method"]];
 function cmdRender(){let q=$("commandInput").value.toLowerCase();$("commandList").innerHTML=pages.filter(x=>x[0].toLowerCase().includes(q)).map(x=>'<button onclick="go(&#39;'+x[1]+'&#39;);closeCmd()">↗ &nbsp; '+x[0]+'</button>').join("")||'<p style="font-size:10px;color:#888;padding:8px">No matching page.</p>'}
 $("searchOpen").onclick=openCmd;$("commandInput").oninput=cmdRender;$("commandBack").onclick=e=>{if(e.target===$("commandBack"))closeCmd()};document.addEventListener("keydown",e=>{if(e.key==="/"&&!["INPUT","TEXTAREA"].includes(document.activeElement.tagName)){e.preventDefault();openCmd()}if(e.key==="Escape"){closeCmd();closeModal()}});
-$("period").onchange=e=>{period=e.target.value==="All periods"?"All periods":e.target.value;aiReviewState=null;aiReviewStatusText="Reporting period changed. Run the live review again for this selection.";overview();renderSignals();report()};
+$("period").onchange=e=>{period=e.target.value==="All periods"?"All periods":e.target.value;aiReviewState=null;aiReviewStatusText="Reporting period changed. Run the live review again for this selection.";overview();renderTrends();renderSignals();report()};
 $("recordSearch").oninput=renderData;$("taskFilter").onchange=renderActions;$("csv").onchange=e=>{if(e.target.files[0])handleImportFile(e.target.files[0])};
 $("restore").onchange=e=>{let f=e.target.files[0];if(!f)return;let rd=new FileReader();rd.onload=()=>{try{let x=JSON.parse(rd.result),s=x.state||x;if(!Array.isArray(s.records)||!Array.isArray(s.notes)||!Array.isArray(s.tasks))throw Error("Backup structure not recognised.");state=s;save();invalidate();all();toast("Workspace restored.")}catch(err){toast("Restore failed: "+err.message)}e.target.value=""};rd.readAsText(f)};
 $("drop").ondragover=e=>{e.preventDefault();$("drop").classList.add("drag")};$("drop").ondragleave=()=> $("drop").classList.remove("drag");$("drop").ondrop=e=>{e.preventDefault();$("drop").classList.remove("drag");const file=e.dataTransfer.files[0];if(file)handleImportFile(file);else toast("Choose a CSV or Excel workbook.")};
@@ -663,7 +712,7 @@ function invalidate(){
   $("reviewMsg").textContent = "Workspace changed. Review the refreshed brief again.";
   save();
 }
-function all(){overview();renderSignals();renderData();renderJournal();report();renderActions()}
+function all(){refreshPeriodOptions();overview();renderTrends();renderSignals();renderData();renderJournal();report();renderActions()}
 
 function restoreBackup(file){
   const MAX_BACKUP_BYTES = 5 * 1024 * 1024;

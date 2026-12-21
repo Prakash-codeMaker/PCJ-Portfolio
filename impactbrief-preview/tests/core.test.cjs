@@ -4,6 +4,24 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const Core = require("../core.js");
 
+test("reporting periods sort chronologically across years and retain custom labels", () => {
+  const records = [
+    { period: "Dec 2026" }, { period: "Jan 2027" }, { period: "Nov 2026" },
+    { period: "2027-02" }, { period: "Partner Cycle A" }, { period: "Jan 2027" }
+  ];
+  assert.deepEqual(Core.listReportingPeriods(records), ["Nov 2026", "Dec 2026", "Jan 2027", "2027-02", "Partner Cycle A"]);
+});
+test("period trends use application-calculated totals and defined attendance means", () => {
+  const records = [
+    { centre: "A", period: "Dec 2026", planned: 20, held: 18, reach: 40, attendance: 80 },
+    { centre: "B", period: "Dec 2026", planned: 10, held: 7, reach: 30, attendance: 60 },
+    { centre: "A", period: "Jan 2027", planned: 12, held: 12, reach: 25, attendance: 90 }
+  ];
+  assert.deepEqual(Core.buildPeriodTrend(records), [
+    { period: "Dec 2026", centreCount: 2, planned: 30, held: 25, reachEntries: 70, deliveryPercent: 83.3, meanAttendancePercent: 70 },
+    { period: "Jan 2027", centreCount: 1, planned: 12, held: 12, reachEntries: 25, deliveryPercent: 100, meanAttendancePercent: 90 }
+  ]);
+});
 test("CSV parser supports quoted commas, escaped quotes and multiline cells", () => {
   const rows = Core.parseCSV('centre,period,note\n"North, East",Nov 2026,"She said ""hello"""\n"Reading\nRoom",Dec 2026,"Follow-up"');
   assert.deepEqual(rows, [

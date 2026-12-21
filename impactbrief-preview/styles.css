@@ -186,6 +186,17 @@ main{min-width:0}
 .status{border-color:#e1e9df;background:#f0f5ee;color:#5e785f}
 .status.warn{border-color:#f0e5ce;background:var(--warning-bg);color:var(--warning)}
 .status.red{border-color:#f0dcd9;background:var(--danger-bg);color:var(--danger)}
+.trend-bars{display:grid;gap:12px}
+.trend-row{display:grid;grid-template-columns:minmax(120px,165px) minmax(70px,1fr) 78px;align-items:center;gap:13px}
+.trend-period{color:#46594d;font-size:10px;font-weight:700}
+.trend-period small{display:block;margin-top:2px;color:#929d95;font-size:9px;font-weight:500}
+.trend-track{height:10px;overflow:hidden;border-radius:99px;background:#edf2ed}
+.trend-fill{height:100%;border-radius:99px;background:linear-gradient(90deg,#8db58b,#4c8a63);transition:width .3s ease}
+.trend-value{text-align:right;color:#35523e;font-size:10px;font-weight:800;font-variant-numeric:tabular-nums}
+.trend-value small{display:block;margin-top:2px;color:#8a968e;font-size:9px;font-weight:500}
+.trend-table th,.trend-table td{white-space:nowrap}
+.trend-table{min-width:680px}
+@media(max-width:520px){.trend-row{grid-template-columns:95px minmax(40px,1fr) 62px;gap:8px}.trend-period{font-size:9px}.trend-value{font-size:9px}}
 .bars{display:grid;gap:13px}
 .barrow{display:grid;grid-template-columns:minmax(110px,145px) minmax(50px,1fr) 67px;align-items:center;gap:11px}
 .barlabel{color:#46594d;font-size:10px;font-weight:700}

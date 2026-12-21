@@ -188,6 +188,46 @@
     };
   }
 
+  const MONTH_NUMBERS = {
+    jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3,
+    apr: 4, april: 4, may: 5, jun: 6, june: 6,
+    jul: 7, july: 7, aug: 8, august: 8, sep: 9, sept: 9, september: 9,
+    oct: 10, october: 10, nov: 11, november: 11, dec: 12, december: 12
+  };
+  function reportingPeriodOrdinal(value) {
+    const text = String(value == null ? "" : value).trim();
+    let match = /^(\d{4})[-/.](\d{1,2})(?:[-/.]\d{1,2})?$/.exec(text);
+    if (match) { const year = Number(match[1]), month = Number(match[2]); if (month >= 1 && month <= 12) return year * 12 + month; }
+    match = /^([A-Za-z]+)[\s-]+(\d{4})$/.exec(text);
+    if (match) { const month = MONTH_NUMBERS[match[1].toLowerCase()]; if (month) return Number(match[2]) * 12 + month; }
+    return null;
+  }
+  function listReportingPeriods(records) {
+    const periods = [...new Set((Array.isArray(records) ? records : [])
+      .map(record => String(record && record.period != null ? record.period : "").trim()).filter(Boolean))];
+    return periods.sort((a, b) => {
+      const aKey = reportingPeriodOrdinal(a), bKey = reportingPeriodOrdinal(b);
+      if (aKey !== null && bKey !== null) return aKey - bKey || a.localeCompare(b);
+      if (aKey !== null) return -1;
+      if (bKey !== null) return 1;
+      return a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+    });
+  }
+  function buildPeriodTrend(records) {
+    return listReportingPeriods(records).map(period => {
+      const aggregate = aggregateRecords(records, period);
+      return {
+        period,
+        centreCount: new Set(aggregate.rs.map(record => String(record.centre || "").trim().toLowerCase()).filter(Boolean)).size,
+        planned: aggregate.planned,
+        held: aggregate.held,
+        reachEntries: aggregate.reach,
+        deliveryPercent: Number(aggregate.delivery.toFixed(1)),
+        meanAttendancePercent: Number(aggregate.avg.toFixed(1))
+      };
+    });
+  }
+
   const IMPORT_ALIASES = {
     centre: ["centre", "center", "site", "centrename", "centername", "learningcentre", "learningcenter", "location", "programsite"],
     period: ["period", "month", "reportingperiod", "reportingmonth", "monthyear", "reportmonth"],
@@ -635,6 +675,8 @@
     parseCSV,
     validateRecord,
     aggregateRecords,
+    listReportingPeriods,
+    buildPeriodTrend,
     deriveSignals,
     synthesizeFieldNotes,
     suggestImportMapping,
