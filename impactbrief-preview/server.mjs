@@ -140,7 +140,7 @@ const server = createServer(async (req, res) => {
 });
 
 server.headersTimeout = 15_000;
-server.requestTimeout = 105_000;
+server.requestTimeout = 300_000;
 server.listen(PORT, "0.0.0.0", () => {
   console.log(`ImpactBrief listening on port ${PORT}`);
 });
