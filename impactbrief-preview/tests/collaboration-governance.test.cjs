@@ -103,3 +103,20 @@ test("backup validator rejects unknown versions and invalid workspace state", ()
   assert.throws(() => validateWorkspaceBackupPayload({ ...base, schemaVersion: 99 }, base.workspace.id), error => error.status === 400);
   assert.throws(() => validateWorkspaceBackupPayload({ ...base, state: { records: "not-an-array", notes: [], tasks: [] } }, base.workspace.id), error => error.status === 422);
 });
+
+
+let LOGICAL_BACKUP_TABLES;
+
+test("logical database backup includes durable application tables but excludes sessions", async () => {
+  const module = await import("../api/collaboration.mjs");
+  LOGICAL_BACKUP_TABLES = module.LOGICAL_BACKUP_TABLES;
+  assert.deepEqual(LOGICAL_BACKUP_TABLES.map(table => table.name), [
+    "app_users",
+    "workspaces",
+    "workspace_memberships",
+    "workspace_state",
+    "workspace_invitations",
+    "workspace_audit_events"
+  ]);
+  assert.equal(LOGICAL_BACKUP_TABLES.some(table => table.name === "app_sessions"), false);
+});
