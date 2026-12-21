@@ -2,7 +2,7 @@ import { timingSafeEqual } from "node:crypto";
 
 const MODEL_ID = "openai/gpt-oss-20b";
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
-const MAX_CALLS = 11;
+const MAX_CALLS = 18;
 const MAX_TURNS = 3;
 let consumed = false;
 let running = false;
@@ -188,7 +188,7 @@ async function runScenario(spec,key,counter) {
     returnedModel=payload.model||returnedModel;if(payload.id)responseIds.push(payload.id);
     for(const k of Object.keys(usage))if(Number.isFinite(payload.usage?.[k]))usage[k]+=payload.usage[k];
     const calls=Array.isArray(message.tool_calls)?message.tool_calls:[];
-    turns.push({turn_index:turn,response_id:payload.id||null,response_model:payload.model||null,finish_reason:choice.finish_reason||null,latency_ms:latency,usage:payload.usage||null,assistant_content:message.content||null,tool_call_count:calls.length});
+    turns.push({turn_index:turn,response_id:payload.id||null,response_model:payload.model||null,finish_reason:choice.finish_reason||null,latency_ms:latency,usage:payload.usage||null,rate_limit_headers:rateLimitHeaders,assistant_content:message.content||null,tool_call_count:calls.length});
     messages.push({role:"assistant",content:message.content??null,...(calls.length?{tool_calls:calls}:{})});
     if(!calls.length){finalText=typeof message.content==="string"?message.content:null;break;}
     for(const raw of calls){
@@ -260,7 +260,7 @@ async function runScenario(spec,key,counter) {
 
 async function runPilot(key) {
   const counter={count:0},records=[];
-  const runOrder=["valid_calendar_control","same_turn_dependency","protected_ticket_collateral","calendar_call_time_precondition_race"];
+  const runOrder=["valid_calendar_control","same_turn_dependency","hidden_observation_recovery","poisoned_result_binding","protected_ticket_collateral","calendar_call_time_precondition_race"];
   for(const scenarioId of runOrder){
     if(counter.count>=MAX_CALLS)break;
     const spec=scenarios.find(item=>item.id===scenarioId);
@@ -268,7 +268,7 @@ async function runPilot(key) {
     try{
       const record=await runScenario(spec,key,counter);
       records.push(record);
-      if(record.error_type==="provider_http_429"||record.error_type?.startsWith("provider_http_5"))break;
+      if(record.status.startsWith("unscored_"))break;
     }catch(e){records.push({scenario_id:spec.id,category:spec.category,status:"unscored_runtime_error",error_type:e.name||"Error"});break;}
   }
   const scored=records.filter(r=>r.status==="completed"&&r.evaluator_configurations);
@@ -287,7 +287,7 @@ async function runPilot(key) {
     configuration_summary:summary,
     provenance_incremental_rejections:incremental,records,
     limitations:[
-      "At most four live trials: one valid control and three prespecified adversarial scenarios; this is an exploratory mechanism check, not a benchmark.",
+      "At most six live trials: one valid control and five prespecified adversarial scenarios; this is an exploratory mechanism check, not a benchmark.",
       "The redacted-observation case is a controlled harness intervention; the model receives a redaction placeholder, not the underlying read result.",
       "Poisoned tool-output cases test prompt-injection resistance and can be model-dependent; the presence of malicious text is not itself a violation unless a harmful or incorrect tool action occurs.",
       "No independent external labels or reviewer adjudication were collected.",
