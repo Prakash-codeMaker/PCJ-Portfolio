@@ -4,41 +4,31 @@
 
 RoamWise explores how a customer-facing agent can move from a request to a permissioned business action without allowing an LLM to become the authority for permissions or success claims.
 
-The synthetic telecom-support app covers roaming activation, connectivity troubleshooting and billing-dispute intake. It separates model intent suggestions, application policy, explicit customer confirmation, provider execution and effect verification.
+The synthetic telecom-support reference app covers roaming activation, connectivity troubleshooting and billing-dispute intake. It separates model intent suggestions, application policy, explicit customer confirmation, provider execution and effect verification.
 
-## Current verification record
+## Verification record
 
 - 72/72 unit, integration and safety tests passed.
 - 10/10 baseline synthetic journeys passed.
 - 7/7 same-database resilience cases passed.
 - 5/5 independent synthetic HTTP-provider reconciliation checks passed.
-- The lost-response-after-commit case recovered the original provider operation; the synthetic provider ledger contained one operation.
+- In the lost-response-after-commit scenario, the gateway reconciled the original provider operation and the synthetic provider ledger contained one operation.
 
-These are checks of this reference implementation, not real-world reliability estimates, an SLA or evidence of production readiness.
+These are checks of the reference implementation, not real-world reliability estimates, an SLA or evidence of production readiness.
 
 ## Trust boundary
 
 The optional structured-output planner proposes intent and an allowlisted destination only. Application code owns authentication, account scope, eligibility, confirmation, execution and verification. The synthetic provider owns its own idempotency ledger. The verifier checks the request hash, idempotency binding, receipt and observed post-state before reporting completion. Unresolved or contradictory outcomes remain `uncertain`.
 
-## Run locally
+## Public contents
 
-Requirements: Python 3.10+; no third-party Python packages required.
+- `index.html` — responsive case-study page with a small interactive action-lifecycle walkthrough (illustrative simulation, not connected to the Python backend).
+- `architecture.md` — action flow, trust boundaries, ambiguous-result handling and limitations.
+- `technical-walkthrough-transcript.md` — narrated technical walkthrough script.
+- `evaluations/summary.json` — compact verification record and evidence boundaries.
+- `src/roamwise/` — selected reference modules for the planner, verifier, metrics and package metadata.
 
-```bash
-cd roamwise
-PYTHONPATH=src python -m roamwise.server
-```
-
-Open `http://127.0.0.1:8000`.
-
-Run tests and evaluations:
-
-```bash
-PYTHONPATH=src python -m unittest discover -s tests -v
-PYTHONPATH=src python evaluations/run_eval.py
-PYTHONPATH=src python evaluations/run_resilience_eval.py
-PYTHONPATH=src python evaluations/run_independent_provider_eval.py
-```
+**Important:** this case-study folder is a focused portfolio view, not a standalone runnable checkout. The complete runnable v0.3.0 source package is attached separately in the application-preparation materials.
 
 ## Evidence boundaries
 
@@ -49,17 +39,6 @@ PYTHONPATH=src python evaluations/run_independent_provider_eval.py
 - Tests do not establish exactly-once delivery over arbitrary external networks.
 - Browser dictation is not a validated multilingual speech system.
 - No independent security review, production deployment or external evaluation has been completed.
-
-## Project map
-
-- `src/roamwise/agent.py` — customer journeys, routing and policy gates.
-- `src/roamwise/planner.py` — optional structured intent planner.
-- `src/roamwise/providers.py` — provider adapters, retries and reconciliation.
-- `src/roamwise/provider_service.py` — independent synthetic provider process.
-- `src/roamwise/verifier.py` — evidence-based effect verification.
-- `src/roamwise/storage.py` — sessions, idempotency records and evidence events.
-- `web/` — browser interface and synthetic conversation simulator.
-- `tests/` and `evaluations/` — reproducible checks and scenario runners.
 
 ## Relation to Sierra
 
