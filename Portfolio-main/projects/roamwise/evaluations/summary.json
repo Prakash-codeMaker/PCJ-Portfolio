@@ -1,0 +1,22 @@
+{
+  "project": "RoamWise",
+  "version": "0.3.0",
+  "verified_on": "2027-01-01",
+  "synthetic_only": true,
+  "unit_integration_safety_tests": {"total": 72, "passed": 72, "failed": 0},
+  "baseline_journeys": {"total": 10, "passed": 10, "failed": 0},
+  "same_database_resilience": {"total": 7, "passed": 7, "failed": 0},
+  "independent_provider_reconciliation": {"total": 5, "passed": 5, "failed": 0},
+  "independent_provider_lost_response_case": {
+    "provider_attempts": 2,
+    "reconciled_after_timeout": true,
+    "provider_ledger_rows": 1
+  },
+  "limitations": [
+    "All subscribers, carrier actions, provider records, transactions and scenario inputs are synthetic.",
+    "No real carrier or commercial provider is connected.",
+    "The LLM planner was exercised against a local mock OpenAI-compatible endpoint; live model quality, latency and cost are not claimed.",
+    "Passing tests do not estimate real-world reliability or establish exactly-once delivery over arbitrary external networks.",
+    "No independent security review or production deployment has been completed."
+  ]
+}
