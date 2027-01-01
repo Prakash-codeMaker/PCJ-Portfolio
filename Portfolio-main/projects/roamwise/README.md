@@ -43,3 +43,12 @@ The optional structured-output planner proposes intent and an allowlisted destin
 ## Relation to Sierra
 
 This is an independent work sample informed by public themes in applied agent engineering: customer outcomes, tool integration, evaluation, failure recovery and inspectable agent behaviour. It is not affiliated with Sierra, Singtel or any carrier and does not reproduce proprietary systems.
+
+
+## Interview practice
+
+- `docs/mock-onsite/build-exercise.md` — two-hour applied-agent build exercise.
+- `docs/mock-onsite/debug-review-exercise.md` — cross-cutting PR review and debugging exercise.
+- `docs/mock-onsite/why-sierra-answer.md` — candidate answer framing with factual guardrails.
+
+These are independent practice materials based on Sierra's publicly described interview approach, not internal Sierra prompts or rubrics.
